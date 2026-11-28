@@ -2,9 +2,15 @@
 <html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, viewport-fit=cover" />
     <title>AI_SNOW_002</title>
+    <link rel="icon" href="data:," />
     <style>
+      @font-face {
+        font-family: 'Russo One';
+        src: url('assets/RussoOne-Regular.ttf') format('truetype');
+        font-display: block;
+      }
       html,
       body {
         margin: 0;
@@ -15,8 +21,39 @@
         -webkit-user-select: none;
         user-select: none;
       }
+      #sound {
+        position: fixed;
+        left: 50%;
+        bottom: 18px;
+        transform: translateX(-50%);
+        z-index: 10;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 9px 16px 9px 12px;
+        border: 0;
+        border-radius: 999px;
+        background: rgba(16, 28, 56, 0.78);
+        color: #fff;
+        font: 600 14px/1 Arial, 'Liberation Sans', sans-serif;
+        white-space: nowrap;
+        cursor: pointer;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+      }
+      #sound[hidden] {
+        display: none;
+      }
+      #sound svg {
+        width: 18px;
+        height: 18px;
+        fill: none;
+        stroke: #fff;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
       #stage {
-        position: absolute;
+        position: fixed;
         left: 0;
         top: 0;
         width: 720px;
@@ -183,48 +220,39 @@
       /* watermark */
       #logo {
         position: absolute;
-        line-height: 0.82;
-        text-align: right;
-        transform-origin: 0 0;
+        left: 0;
+        top: 0;
+        width: 400px;
+        height: 130px;
+        transform-origin: 15px 16px;
+        opacity: 0.9;
         display: none;
       }
-      #logo b {
+      #logo svg,
+      #endcard svg {
         display: block;
-        font-size: 23px;
-        letter-spacing: -0.500px;
-        color: #fff;
-        text-shadow: 0 2px 3px rgba(40, 60, 110, 0.45);
+        overflow: visible;
       }
-      #logo i {
-        display: block;
-        font-style: normal;
-        font-size: 15px;
-        color: #f6c21c;
-        text-shadow: 0 1px 2px rgba(40, 60, 110, 0.4);
-      }
+      /* translate puts the logo's top-left letter corner (15px, 16px inside the box) on the measured spot */
       #logo[data-pos='tl'] {
         display: block;
-        left: 54px;
-        top: 52px;
-        transform: scale(0.86);
+        translate: 43px 38px;
+        scale: 0.265;
       }
       #logo[data-pos='br'] {
         display: block;
-        left: 560px;
-        top: 822px;
-        transform: scale(0.86);
+        translate: 551px 807px;
+        scale: 0.265;
       }
       #logo[data-pos='bl'] {
         display: block;
-        left: 24px;
-        top: 842px;
-        transform: scale(1.18);
+        translate: 10px 830px;
+        scale: 0.4;
       }
       #logo[data-pos='tr'] {
         display: block;
-        left: 550px;
-        top: 14px;
-        transform: scale(1.18);
+        translate: 537px 0px;
+        scale: 0.4;
       }
 
       /* pooled sprites */
@@ -378,12 +406,16 @@
         box-shadow: 0 0 0 1px rgba(20, 60, 30, 0.5);
       }
 
-      #fade {
+      #fade,
+      #white {
         position: absolute;
         inset: 0;
         z-index: 40;
         background: #080b12;
         opacity: 0;
+      }
+      #white {
+        background: #f2f6ff;
       }
 
       /* end card */
@@ -394,36 +426,28 @@
       }
       #endcard .title {
         position: absolute;
-        left: 50%;
-        top: 52px;
-        text-align: center;
-        line-height: 0.86;
-        white-space: nowrap;
+        left: 160px;
+        top: 40px;
+        width: 400px;
+        height: 130px;
+        filter: drop-shadow(0 5px 5px rgba(8, 20, 50, 0.5));
       }
-      #endcard .title b {
-        display: block;
-        font-size: 84px;
-        letter-spacing: -2px;
-        color: #fff;
-        text-shadow: 0 5px 0 #c8dcf5, 0 9px 14px rgba(10, 20, 50, 0.55);
+      #endcard .title .ice {
+        transform-box: fill-box;
+        transform-origin: 50% 0;
       }
-      #endcard .title i {
-        display: block;
-        font-style: normal;
-        font-size: 56px;
-        color: #f8cf1d;
-        text-shadow: 0 4px 0 #b98a0a, 0 8px 12px rgba(10, 20, 50, 0.55);
+      #endcard .title .ice path {
+        transform-box: fill-box;
+        transform-origin: 50% 0;
       }
       #endcard .cta {
         position: absolute;
-        left: 50%;
-        top: 752px;
-        white-space: nowrap;
-        font-size: 47px;
-        letter-spacing: 1px;
-        color: #e4f0ff;
-        -webkit-text-stroke: 2px #6f93c9;
-        text-shadow: 0 4px 0 #46699f, 0 7px 10px rgba(10, 20, 50, 0.6);
+        left: 130px;
+        top: 740px;
+        width: 460px;
+        height: 80px;
+        transform-origin: 50% 55%;
+        filter: drop-shadow(0 4px 4px rgba(8, 20, 50, 0.45));
       }
       #endcard .store {
         position: absolute;
@@ -496,10 +520,19 @@
         font-size: 19px;
         font-weight: 700;
         letter-spacing: -0.300px;
+        white-space: nowrap;
+      }
+      #endcard .badge.play em {
+        font-size: 17px;
+        top: 17px;
       }
     </style>
   </head>
   <body>
+    <button id="sound" type="button" hidden>
+      <svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z" /><path d="M17 9l4 6M21 9l-4 6" /></svg>
+      <span>Tap for sound &middot; 点击开启声音</span>
+    </button>
     <div id="stage">
       <canvas id="gl" width="720" height="900"></canvas>
       <div id="hud">
@@ -513,11 +546,12 @@
           <div class="base"></div>
           <div class="bulb outline"><b>-60</b><sup>℃</sup></div>
         </div>
-        <div id="logo" data-pos="tl"><b data-brand="line1"></b><i data-brand="line2"></i></div>
+        <div id="logo" data-pos="tl"></div>
         <div id="fade"></div>
+        <div id="white"></div>
         <div id="endcard">
-          <div class="title"><b data-brand="line1"></b><i data-brand="line2"></i></div>
-          <div class="cta" data-brand="cta"></div>
+          <div class="title"></div>
+          <div class="cta"></div>
           <div class="store">
             <div class="search" data-brand="search"></div>
             <div class="badge apple"><i></i><small>Download on the</small><em>App Store</em></div>

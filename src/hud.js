@@ -32,6 +32,75 @@ const TEMPLATES = {
   marker: () => '',
 };
 
+const FONT = "'Russo One', 'Arial Black', Arial, sans-serif";
+// Letter boxes of the end-card logo in stage pixels: [char, left, right, top, bottom].
+const LOGO_TOP = [
+  ['W', 175, 258, 58, 128],
+  ['H', 262, 301, 56, 104],
+  ['I', 305, 321, 56, 104],
+  ['T', 325, 362, 56, 104],
+  ['E', 365, 399, 56, 104],
+  ['O', 401, 446, 56, 104],
+  ['U', 449, 490, 56, 104],
+  ['T', 492, 548, 58, 125],
+];
+const LOGO_BOTTOM = [
+  ['S', 260, 287],
+  ['U', 293, 323],
+  ['R', 329, 359],
+  ['V', 365, 391],
+  ['I', 398, 411],
+  ['V', 416, 443],
+  ['A', 446, 480],
+  ['L', 487, 511],
+].map(([ch, x0, x1]) => [ch, x0, x1, 112, 151]);
+const ICICLES = [
+  [188, 127, 13], [214, 128, 9], [243, 127, 15], [270, 103, 10], [294, 103, 14], [313, 103, 8], [336, 103, 12], [372, 103, 9], [392, 103, 13],
+  [412, 103, 8], [437, 103, 11], [457, 103, 13], [483, 103, 9], [505, 124, 12], [522, 124, 16], [540, 124, 10],
+  [272, 150, 8], [308, 150, 11], [344, 150, 7], [380, 150, 10], [430, 150, 9], [463, 150, 12], [499, 150, 8],
+];
+
+let measureCtx;
+/** <text> attributes that make a glyph's ink (plus its stroke) fill the given box exactly. */
+function fit(text, x0, x1, top, bottom, stroke) {
+  if (!measureCtx) measureCtx = document.createElement('canvas').getContext('2d');
+  measureCtx.font = `100px ${FONT}`;
+  const m = measureCtx.measureText(text);
+  const size = ((bottom - top - stroke) * 100) / (m.actualBoundingBoxAscent || 70);
+  const left = (-m.actualBoundingBoxLeft * size) / 100;
+  const right = (m.actualBoundingBoxRight * size) / 100;
+  const sx = (x1 - x0 - stroke) / (right - left);
+  return `font-size="${size.toFixed(2)}" transform="translate(${(x0 + stroke / 2 - left * sx).toFixed(2)} ${(bottom - stroke / 2).toFixed(2)}) scale(${sx.toFixed(4)} 1)"`;
+}
+
+/** The two-line logo as SVG in stage coordinates. `flat` drops bevel, shadow and icicles (corner watermark). */
+function logoSVG(flat) {
+  const glyph = ([ch, x0, x1, top, bottom], face, edge, stroke, depth) => {
+    const at = fit(ch, x0, x1, top, bottom, stroke);
+    const text = (color, dy) => `<text ${at} fill="${color}" stroke="${color}" stroke-width="${stroke}" stroke-linejoin="round"${dy ? ` style="translate:0 ${dy}px"` : ''}>${ch}</text>`;
+    return (flat ? '' : text(edge, depth)) + text(face, 0);
+  };
+  const flake = () => {
+    let petals = '';
+    for (let i = 0; i < 6; i++) petals += `<path d="M0-2.5L4.6-9.5 0-16.500-4.600-9.500z" transform="rotate(${i * 60})"/>`;
+    return `<g transform="translate(423.5 80)" fill="#22345e">${petals}</g>`;
+  };
+  const snowO = () =>
+    (flat ? '' : '<rect x="401" y="59.500" width="45" height="48" rx="13" fill="#b9d2f4"/>') + '<rect x="401" y="56" width="45" height="48" rx="13" fill="#fff"/>' + flake();
+  const thermo = () =>
+    `${flat ? '' : '<path d="M400 113a4.500 4.500 0 019 0v27a8 8 0 11-9 0z" fill="#d9960f" style="translate:0 3px"/>'}<path d="M400 113a4.500 4.500 0 019 0v27a8 8 0 11-9 0z" fill="#fbd034"/><path d="M405.500 118h3M405.500 124h3M405.500 130h3" stroke="#c98a0a" stroke-width="1.600"/><circle cx="404.500" cy="146" r="4" fill="#fff6c8"/><rect x="403.300" y="120" width="2.400" height="24" rx="1.200" fill="#fff6c8"/>`;
+  const top = LOGO_TOP.map((l, i) => `<g class="lt" data-i="${i}">${l[0] === 'O' ? snowO() : glyph(l, '#ffffff', '#b9d2f4', 5, 3.5)}</g>`).join('');
+  const bottom = LOGO_BOTTOM.map((l, i) => `<g class="lb" data-i="${i}">${i === 4 ? thermo() : glyph(l, '#fbd034', '#d9960f', 4, 3)}</g>`).join('');
+  const ice = flat ? '' : `<g class="ice" fill="#f2f8ff">${ICICLES.map(([x, y, len]) => `<path d="M${x - 3.2} ${y - 3}h6.400l-2.300 ${len + 3}h-1.800z"/>`).join('')}</g>`;
+  return `<svg viewBox="160 40 400 130" width="400" height="130" font-family="${FONT}">${ice}${top}${bottom}</svg>`;
+}
+
+function ctaSVG(text) {
+  const at = fit(text, 155, 564, 762, 799, 5);
+  const layer = (attrs, dy = 0) => `<text ${at} ${attrs} stroke-linejoin="round"${dy ? ` style="translate:0 ${dy}px"` : ''}>${text}</text>`;
+  return `<svg viewBox="130 740 460 80" width="460" height="80" font-family="${FONT}" style="word-spacing:6px"><defs><linearGradient id="ctaFill" gradientUnits="userSpaceOnUse" x1="0" y1="-38" x2="0" y2="0"><stop offset="0.15" stop-color="#fff"/><stop offset="1" stop-color="#b9dcff"/></linearGradient></defs>${layer('fill="#3d5d98" stroke="#3d5d98" stroke-width="5"', 3)}${layer('fill="#7ea4dc" stroke="#7ea4dc" stroke-width="4.5"')}${layer('fill="url(#ctaFill)"')}</svg>`;
+}
+
 /**
  * Screen overlay. Fixed widgets (counters, thermometer, watermark, end card) are driven by setState();
  * everything else is drawn immediate-mode each frame through sprite(), backed by element pools.
@@ -53,6 +122,7 @@ export class Hud {
     this.tempLabel = root.querySelector('.thermo .bulb b');
     this.logo = root.querySelector('#logo');
     this.fade = root.querySelector('#fade');
+    this.white = root.querySelector('#white');
     this.end = {
       root: root.querySelector('#endcard'),
       logo: root.querySelector('#endcard .title'),
@@ -60,6 +130,13 @@ export class Hud {
       store: root.querySelector('#endcard .store'),
     };
     for (const node of root.querySelectorAll('[data-brand]')) node.innerHTML = BRAND[node.dataset.brand];
+    // the lettering below spells BRAND.line1 / BRAND.line2 with hand-placed glyph boxes
+    this.logo.innerHTML = logoSVG(true);
+    this.end.logo.innerHTML = logoSVG(false);
+    this.end.cta.innerHTML = ctaSVG(BRAND.cta);
+    this.end.top = [...this.end.logo.querySelectorAll('.lt')];
+    this.end.bottom = [...this.end.logo.querySelectorAll('.lb')];
+    this.end.ice = this.end.logo.querySelector('.ice');
     root.querySelector('.badge.apple i').innerHTML = SVG.apple;
     root.querySelector('.badge.play i').innerHTML = SVG.play;
     this.cache = {};
@@ -89,14 +166,29 @@ export class Hud {
     if (this.tempLabel.textContent !== label) this.tempLabel.textContent = label;
     if (this.logo.dataset.pos !== s.logo) this.logo.dataset.pos = s.logo;
     this.set(this.fade, 'opacity', (s.fade || 0).toFixed(3));
+    this.set(this.white, 'opacity', (s.white || 0).toFixed(3));
 
     const e = s.end;
     this.set(this.end.root, 'display', e ? 'block' : 'none');
     if (e) {
-      this.set(this.end.logo, 'transform', `translate(-50%, ${((e.logo - 1) * 220).toFixed(1)}px)`);
-      this.set(this.end.logo, 'opacity', e.logo.toFixed(3));
-      this.set(this.end.cta, 'opacity', e.cta.toFixed(3));
-      this.set(this.end.cta, 'transform', `translate(-50%, 0) scale(${(0.7 + 0.3 * e.cta).toFixed(3)})`);
+      // top line drops in letter by letter, bottom line streaks in from the left
+      const back = (k) => 1 + 2.2 * Math.pow(k - 1, 3) + 1.2 * Math.pow(k - 1, 2);
+      this.end.top.forEach((node, i) => {
+        const k = Math.max(0, Math.min(1, (e.t - 0.1 - i * 0.03) / 0.26));
+        this.set(node, 'opacity', Math.min(1, k * 4).toFixed(3));
+        this.set(node, 'translate', `0 ${((back(k) - 1) * 170).toFixed(1)}px`);
+      });
+      this.end.bottom.forEach((node, i) => {
+        const k = Math.max(0, Math.min(1, (e.t - 0.36 - (7 - i) * 0.03) / 0.24));
+        const ease = 1 - (1 - k) * (1 - k);
+        this.set(node, 'opacity', Math.min(1, k * 4).toFixed(3));
+        this.set(node, 'translate', `${((ease - 1) * 300).toFixed(1)}px 0`);
+        this.set(node, 'filter', k > 0 && k < 1 ? `blur(${((1 - k) * 5).toFixed(1)}px)` : 'none');
+      });
+      this.set(this.end.ice, 'scale', `1 ${(1 - 0.8 * (s.thaw || 0)).toFixed(3)}`);
+      this.set(this.end.ice, 'opacity', (Math.max(0, Math.min(1, (e.t - 0.4) / 0.2)) * (1 - 0.5 * (s.thaw || 0))).toFixed(3));
+      this.set(this.end.cta, 'opacity', Math.min(1, e.cta * 2).toFixed(3));
+      this.set(this.end.cta, 'transform', `scale(${(0.6 + 0.4 * e.cta).toFixed(3)})`);
       this.set(this.end.store, 'opacity', e.store.toFixed(3));
     }
   }
