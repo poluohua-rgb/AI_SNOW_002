@@ -1,0 +1,531 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>AI_SNOW_002</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #000;
+        overflow: hidden;
+        font-family: 'Arial Black', 'Arial', 'Liberation Sans', 'Noto Sans', system-ui, sans-serif;
+        -webkit-user-select: none;
+        user-select: none;
+      }
+      #stage {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 720px;
+        height: 900px;
+        transform-origin: 0 0;
+        overflow: hidden;
+        background: #e3eaf6;
+        cursor: pointer;
+      }
+      #gl {
+        position: absolute;
+        inset: 0;
+        width: 720px;
+        height: 900px;
+        display: block;
+      }
+      #hud {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        color: #fff;
+        font-weight: 900;
+      }
+      .outline {
+        text-shadow: 0 2px 0 #3d4660, 2px 0 0 #3d4660, -2px 0 0 #3d4660, 0 -2px 0 #3d4660, 1.500px 1.500px 0 #3d4660, -1.500px 1.500px 0 #3d4660,
+          1.500px -1.500px 0 #3d4660, -1.500px -1.500px 0 #3d4660;
+      }
+
+      /* counters */
+      .pill {
+        position: absolute;
+        left: 572px;
+        width: 136px;
+        height: 44px;
+        border-radius: 8px;
+        background: rgba(122, 132, 152, 0.74);
+        border: 2px solid rgba(255, 255, 255, 0.3);
+        box-sizing: border-box;
+        display: none;
+        align-items: center;
+        justify-content: flex-end;
+      }
+      #pill-pop {
+        top: 44px;
+      }
+      #pill-wood {
+        top: 120px;
+      }
+      #pill-meat {
+        top: 193px;
+      }
+      .left .pill {
+        left: 40px;
+        width: 145px;
+      }
+      .left #pill-pop {
+        top: 33px;
+      }
+      .left #pill-wood {
+        top: 98px;
+      }
+      .left #pill-meat {
+        top: 161px;
+      }
+      .pill .icon {
+        position: absolute;
+        left: -14px;
+        top: -8px;
+        width: 54px;
+        height: 56px;
+      }
+      .pill .icon svg {
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+      .pill .num {
+        padding-right: 11px;
+        font-size: 26px;
+        line-height: 1;
+      }
+
+      /* thermometer */
+      .thermo {
+        --cx: 663px;
+        --top: 266px;
+        --bulb: 655px;
+        position: absolute;
+        inset: 0;
+      }
+      .left .thermo {
+        --cx: 669px;
+        --top: 207px;
+        --bulb: 555px;
+      }
+      .thermo .tube {
+        position: absolute;
+        left: calc(var(--cx) - 7px);
+        top: var(--top);
+        width: 14px;
+        height: calc(var(--bulb) - var(--top));
+        border-radius: 7px 7px 0 0;
+        background: #8a92a4;
+        box-shadow: 0 0 0 1.500px rgba(70, 78, 98, 0.55);
+      }
+      .thermo .fill {
+        position: absolute;
+        left: 2px;
+        right: 2px;
+        bottom: 0;
+        background: #1e55e6;
+        border-radius: 5px 5px 0 0;
+      }
+      .thermo .flake {
+        position: absolute;
+        left: -6px;
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        background: radial-gradient(circle, #fff 0 28%, rgba(120, 220, 255, 0.95) 34% 55%, rgba(120, 220, 255, 0) 72%);
+        font-size: 17px;
+        line-height: 26px;
+        text-align: center;
+        color: #fff;
+      }
+      .thermo .ticks {
+        position: absolute;
+        left: calc(var(--cx) + 17px);
+        top: calc(var(--top) + 26px);
+        width: 12px;
+        height: calc(var(--bulb) - var(--top) - 70px);
+        background: repeating-linear-gradient(to bottom, rgba(255, 255, 255, 0.95) 0 3px, transparent 3px 13px);
+        border-radius: 2px;
+      }
+      .thermo .base {
+        position: absolute;
+        left: calc(var(--cx) - 40px);
+        top: calc(var(--bulb) + 16px);
+        width: 80px;
+        height: 30px;
+        border-radius: 50%;
+        background: #fff;
+        box-shadow: 0 2px 4px rgba(60, 90, 150, 0.35);
+      }
+      .thermo .bulb {
+        position: absolute;
+        left: calc(var(--cx) - 37px);
+        top: calc(var(--bulb) - 37px);
+        width: 74px;
+        height: 74px;
+        border-radius: 50%;
+        background: radial-gradient(circle at 38% 30%, #5fa8ff 0, #1f66f0 45%, #0b3bbf 100%);
+        box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35), 0 0 12px rgba(80, 150, 255, 0.8);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 27px;
+      }
+      .thermo .bulb sup {
+        font-size: 12px;
+        margin: -8px 0 0 1px;
+      }
+
+      /* watermark */
+      #logo {
+        position: absolute;
+        line-height: 0.82;
+        text-align: right;
+        transform-origin: 0 0;
+        display: none;
+      }
+      #logo b {
+        display: block;
+        font-size: 23px;
+        letter-spacing: -0.500px;
+        color: #fff;
+        text-shadow: 0 2px 3px rgba(40, 60, 110, 0.45);
+      }
+      #logo i {
+        display: block;
+        font-style: normal;
+        font-size: 15px;
+        color: #f6c21c;
+        text-shadow: 0 1px 2px rgba(40, 60, 110, 0.4);
+      }
+      #logo[data-pos='tl'] {
+        display: block;
+        left: 54px;
+        top: 52px;
+        transform: scale(0.86);
+      }
+      #logo[data-pos='br'] {
+        display: block;
+        left: 560px;
+        top: 822px;
+        transform: scale(0.86);
+      }
+      #logo[data-pos='bl'] {
+        display: block;
+        left: 24px;
+        top: 842px;
+        transform: scale(1.18);
+      }
+      #logo[data-pos='tr'] {
+        display: block;
+        left: 550px;
+        top: 14px;
+        transform: scale(1.18);
+      }
+
+      /* pooled sprites */
+      .sp {
+        position: absolute;
+        left: 0;
+        top: 0;
+        display: none;
+        white-space: nowrap;
+      }
+      .sp svg {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+      .sp.log,
+      .sp.meat {
+        width: 34px;
+        height: 29px;
+      }
+      .sp.logGlow,
+      .sp.meatGlow {
+        width: 40px;
+        height: 34px;
+        filter: drop-shadow(0 0 2px #ffe84a) drop-shadow(0 0 3px #ffe84a);
+      }
+      .sp.plus i {
+        display: inline-block;
+        width: 26px;
+        height: 22px;
+        vertical-align: middle;
+      }
+      .sp.plus b {
+        vertical-align: middle;
+        font-size: 19px;
+        color: #3fe85a;
+        text-shadow: 0 1px 0 #14501f, 1px 0 0 #14501f, -1px 0 0 #14501f, 0 -1px 0 #14501f;
+      }
+      .sp.minus b {
+        font-size: 17px;
+        color: #ff4a4a;
+        text-shadow: 0 1px 0 #5a1010, 1px 0 0 #5a1010, -1px 0 0 #5a1010, 0 -1px 0 #5a1010;
+      }
+      .sp.bar {
+        width: 84px;
+        height: 12px;
+        border-radius: 7px;
+        background: #2b3048;
+        border: 2px solid #1b1f33;
+        overflow: hidden;
+      }
+      .sp.bar i {
+        display: block;
+        height: 100%;
+        border-radius: 5px;
+      }
+      .sp.emoji {
+        font-size: 36px;
+        line-height: 1;
+        font-family: 'Noto Color Emoji', 'Apple Color Emoji', 'Segoe UI Emoji', sans-serif;
+        font-weight: 400;
+      }
+      .sp.wait {
+        width: 170px;
+        height: 150px;
+      }
+      .sp.say {
+        background: #fff;
+        border-radius: 9px;
+        padding: 1px 8px 2px;
+        color: #3d4660;
+        font-size: 11px;
+        box-shadow: 0 1px 2px rgba(40, 60, 110, 0.4);
+      }
+      .sp.bubble {
+        width: 62px;
+        height: 62px;
+        border-radius: 12px;
+        background: #fff;
+        box-shadow: 0 0 0 2px #c5cad6, 0 3px 6px rgba(40, 60, 110, 0.35);
+      }
+      .sp.bubble::after {
+        content: '';
+        position: absolute;
+        left: 12px;
+        bottom: -11px;
+        border: 8px solid transparent;
+        border-top: 12px solid #fff;
+        border-bottom: 0;
+      }
+      .sp.bubble i {
+        position: absolute;
+        left: 7px;
+        top: 9px;
+        width: 46px;
+        height: 40px;
+      }
+      .sp.bubble u {
+        position: absolute;
+        right: 3px;
+        bottom: 3px;
+        width: 22px;
+        height: 22px;
+        border-radius: 5px;
+        background: #22b455;
+      }
+      .sp.bubble s {
+        position: absolute;
+        right: -3px;
+        top: -17px;
+        text-decoration: none;
+        color: #e0202c;
+        font-size: 30px;
+        transform: rotate(14deg);
+      }
+      .sp.hand {
+        width: 120px;
+        height: 100px;
+        filter: drop-shadow(0 4px 3px rgba(40, 60, 110, 0.35));
+      }
+      .sp.spark {
+        width: 60px;
+        height: 60px;
+      }
+      .sp.btnRepair,
+      .sp.btnUpgrade {
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
+        background: radial-gradient(circle at 40% 30%, #5cb6ff, #1f7fe0);
+        box-shadow: 0 0 0 3px #fff, 0 3px 6px rgba(40, 60, 110, 0.45);
+      }
+      .sp.btnRepair i,
+      .sp.btnUpgrade i {
+        position: absolute;
+        inset: 9px;
+      }
+      .sp.btnRepair b,
+      .sp.btnUpgrade b {
+        position: absolute;
+        left: 50%;
+        top: 53px;
+        transform: translateX(-50%);
+        font-size: 11px;
+        text-shadow: 0 1px 0 #3d4660, 1px 0 0 #3d4660, -1px 0 0 #3d4660, 0 -1px 0 #3d4660;
+      }
+      .sp.marker {
+        width: 16px;
+        height: 5px;
+        border-radius: 3px;
+        box-shadow: 0 0 0 1px rgba(20, 60, 30, 0.5);
+      }
+
+      #fade {
+        position: absolute;
+        inset: 0;
+        z-index: 40;
+        background: #080b12;
+        opacity: 0;
+      }
+
+      /* end card */
+      #endcard {
+        position: absolute;
+        inset: 0;
+        display: none;
+      }
+      #endcard .title {
+        position: absolute;
+        left: 50%;
+        top: 52px;
+        text-align: center;
+        line-height: 0.86;
+        white-space: nowrap;
+      }
+      #endcard .title b {
+        display: block;
+        font-size: 84px;
+        letter-spacing: -2px;
+        color: #fff;
+        text-shadow: 0 5px 0 #c8dcf5, 0 9px 14px rgba(10, 20, 50, 0.55);
+      }
+      #endcard .title i {
+        display: block;
+        font-style: normal;
+        font-size: 56px;
+        color: #f8cf1d;
+        text-shadow: 0 4px 0 #b98a0a, 0 8px 12px rgba(10, 20, 50, 0.55);
+      }
+      #endcard .cta {
+        position: absolute;
+        left: 50%;
+        top: 752px;
+        white-space: nowrap;
+        font-size: 47px;
+        letter-spacing: 1px;
+        color: #e4f0ff;
+        -webkit-text-stroke: 2px #6f93c9;
+        text-shadow: 0 4px 0 #46699f, 0 7px 10px rgba(10, 20, 50, 0.6);
+      }
+      #endcard .store {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 826px;
+        height: 44px;
+      }
+      #endcard .search {
+        position: absolute;
+        left: 58px;
+        top: 2px;
+        width: 286px;
+        height: 40px;
+        border-radius: 12px;
+        background: #f7f9fd;
+        box-shadow: inset 0 0 0 2px #cfd8ea;
+        color: #7f8fb2;
+        font-size: 17px;
+        line-height: 40px;
+        padding-left: 14px;
+        box-sizing: border-box;
+      }
+      #endcard .search::after {
+        content: '';
+        position: absolute;
+        right: 16px;
+        top: 10px;
+        width: 13px;
+        height: 13px;
+        border: 2.500px solid #8f9dbc;
+        border-radius: 50%;
+      }
+      #endcard .badge {
+        position: absolute;
+        top: 1px;
+        width: 140px;
+        height: 42px;
+        border-radius: 8px;
+        background: #050505;
+        box-shadow: inset 0 0 0 1.500px #9a9a9a;
+        font-family: 'Arial', 'Liberation Sans', sans-serif;
+        font-weight: 400;
+      }
+      #endcard .badge.apple {
+        left: 372px;
+      }
+      #endcard .badge.play {
+        left: 520px;
+      }
+      #endcard .badge i {
+        position: absolute;
+        left: 9px;
+        top: 8px;
+        width: 26px;
+        height: 26px;
+      }
+      #endcard .badge small {
+        position: absolute;
+        left: 42px;
+        top: 6px;
+        font-size: 9px;
+        letter-spacing: 0.200px;
+      }
+      #endcard .badge em {
+        position: absolute;
+        left: 42px;
+        top: 15px;
+        font-style: normal;
+        font-size: 19px;
+        font-weight: 700;
+        letter-spacing: -0.300px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="stage">
+      <canvas id="gl" width="720" height="900"></canvas>
+      <div id="hud">
+        <div id="fx"></div>
+        <div class="pill" id="pill-pop"><div class="icon"></div><div class="num outline">1</div></div>
+        <div class="pill" id="pill-wood"><div class="icon"></div><div class="num outline">0</div></div>
+        <div class="pill" id="pill-meat"><div class="icon"></div><div class="num outline">0</div></div>
+        <div class="thermo">
+          <div class="tube"><div class="fill"></div><div class="flake">❄</div></div>
+          <div class="ticks"></div>
+          <div class="base"></div>
+          <div class="bulb outline"><b>-60</b><sup>℃</sup></div>
+        </div>
+        <div id="logo" data-pos="tl"><b data-brand="line1"></b><i data-brand="line2"></i></div>
+        <div id="fade"></div>
+        <div id="endcard">
+          <div class="title"><b data-brand="line1"></b><i data-brand="line2"></i></div>
+          <div class="cta" data-brand="cta"></div>
+          <div class="store">
+            <div class="search" data-brand="search"></div>
+            <div class="badge apple"><i></i><small>Download on the</small><em>App Store</em></div>
+            <div class="badge play"><i></i><small>GET IT ON</small><em>Google Play</em></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script src="dist/app.js"></script>
+  </body>
+</html>
