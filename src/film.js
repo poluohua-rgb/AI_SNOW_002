@@ -7,10 +7,60 @@ import { VIEW_W, VIEW_H, DURATION } from './config.js';
 import { buildWorld, buildShots, hudState } from './shots.js';
 
 const rgb = (r, g, b) => new THREE.Color().setRGB(r, g, b);
-// Light rigs (linear RGB). Day: cool sky fill with a warm low sun from behind-right, so shadows read blue.
-const DAY = { sky: rgb(0.7, 0.79, 1.0), ground: rgb(0.56, 0.62, 0.88), hemi: 2.25, sun: rgb(1.0, 0.88, 0.68), sunI: 2.3, bg: new THREE.Color(0xdde5f5) };
+// Light rigs (linear RGB), solved from reference pixels: lit snow reads (217, 226, 239) and snow in shadow
+// (176, 205, 232), so a broad cyan sky fill carries most of the light and a weak orange sun adds the rest.
+const DAY = { sky: rgb(0.555, 0.77, 1.0), ground: rgb(0.36, 0.44, 0.66), hemi: 2.62, sun: rgb(1.0, 0.58, 0.22), sunI: 1.3, bg: new THREE.Color(0xd9e2ef) };
 const NIGHT = { sky: rgb(0.5, 0.62, 1.0), ground: rgb(0.3, 0.38, 0.7), hemi: 1.5, sun: rgb(0.9, 0.92, 1.0), sunI: 2.0, bg: new THREE.Color(0x5f7dab) };
 const DAY_SUN = [0.58, 0.66, -0.48];
+
+const POST_VERT = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+// warm pixels (fire, embers, lit windows) feed the glow; snow does not
+const BRIGHT_FRAG = `
+uniform sampler2D tScene; varying vec2 vUv;
+void main() {
+  vec3 c = texture2D(tScene, vUv).rgb;
+  float warm = smoothstep(0.1, 0.45, c.r - c.b) * smoothstep(0.25, 0.7, c.r);
+  gl_FragColor = vec4(c * warm, 1.0);
+}`;
+const BLUR_FRAG = `
+uniform sampler2D tScene; uniform vec2 uDir; varying vec2 vUv;
+void main() {
+  vec3 c = texture2D(tScene, vUv).rgb * 0.227;
+  c += (texture2D(tScene, vUv + uDir * 1.385).rgb + texture2D(tScene, vUv - uDir * 1.385).rgb) * 0.316;
+  c += (texture2D(tScene, vUv + uDir * 3.231).rgb + texture2D(tScene, vUv - uDir * 3.231).rgb) * 0.07;
+  gl_FragColor = vec4(c, 1.0);
+}`;
+// final pass: glow, then a per-shot grade applied to display-referred colour (lift + gain * c^gamma, saturation)
+const GRADE_FRAG = `
+uniform sampler2D tScene; uniform sampler2D tGlow; uniform float uGlow;
+uniform vec3 uLift; uniform vec3 uGamma; uniform vec3 uGain; uniform float uSat;
+varying vec2 vUv;
+void main() {
+  vec3 c = texture2D(tScene, vUv).rgb + texture2D(tGlow, vUv).rgb * uGlow;
+  c = clamp(c, 0.0, 1.0);
+  c = mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
+  c = uLift + uGain * pow(c, uGamma);
+  float l = dot(c, vec3(0.299, 0.587, 0.114));
+  c = mix(vec3(l), c, uSat);
+  gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
+}`;
+function auraTexture() {
+  const c = document.createElement('canvas');
+  c.width = 4;
+  c.height = 64;
+  const g = c.getContext('2d');
+  const grad = g.createLinearGradient(0, 0, 0, 64);
+  grad.addColorStop(0, 'rgba(255,255,255,0)');
+  grad.addColorStop(0.55, 'rgba(255,255,255,0.35)');
+  grad.addColorStop(1, 'rgba(255,255,255,1)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 4, 64);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+const NO_GRADE = { lift: [0, 0, 0], gamma: [1, 1, 1], gain: [1, 1, 1], sat: 1, glow: 0.35 };
 
 /**
  * Timeline player. Every frame hides all dynamic objects, then the active shot shows and poses
@@ -30,7 +80,9 @@ export class Film {
     this.tmp = new THREE.Vector3();
     this.hud = new Hud(hudRoot);
 
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
+    this.grade = NO_GRADE;
+    this.buildPost();
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.scene = new THREE.Scene();
@@ -45,7 +97,8 @@ export class Film {
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.bias = -0.0005;
     this.sun.shadow.normalBias = 0.06;
-    this.sun.shadow.radius = 3.5;
+    this.sun.shadow.radius = 4;
+    this.sun.shadow.intensity = 1;
     this.fire = new THREE.PointLight(0xff9a4d, 0, 0, 2);
     this.fire2 = new THREE.PointLight(0xffa860, 0, 0, 2);
     this.scene.add(this.hemi, this.sun, this.sun.target, this.fire, this.fire2);
@@ -86,6 +139,14 @@ export class Film {
       new THREE.MeshBasicMaterial({ map: softDotTexture('rgba(255,240,200,1)', 'rgba(255,190,110,0)', 'rgba(255,214,150,0.7)'), transparent: true, depthWrite: false }),
       0.5,
     );
+    this.auraWall = new THREE.Mesh(
+      new THREE.CylinderGeometry(1, 1, 1, 48, 1, true),
+      new THREE.MeshBasicMaterial({ map: auraTexture(), color: 0xff3a30, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
+    );
+    this.auraWall.visible = false;
+    this.auraWall.renderOrder = 6;
+    this.scene.add(this.auraWall);
+    this.dynamic.push(this.auraWall);
     this.stars = [];
     for (let i = 0; i < 12; i++) {
       const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.starTex, color: 0xffc070, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
@@ -98,8 +159,8 @@ export class Film {
     this.starCount = 0;
 
     this.snowLayers = [
-      [900, 0.0075, 0.9],
-      [40, 0.03, 0.45],
+      [320, 0.0052, 0.75],
+      [12, 0.022, 0.3],
     ].map(([n, size, opacity], layer) => {
       const seeds = new Float32Array(n * 3);
       for (let i = 0; i < n * 3; i++) seeds[i] = this.rng();
@@ -184,6 +245,15 @@ export class Film {
     s.material.rotation = spin;
   }
 
+  /** Coloured light rising off a fence line (camp upgrades). */
+  aura(x, z, radius, height, opacity, color = 0xff3a30) {
+    this.auraWall.visible = opacity > 0.01;
+    this.auraWall.position.set(x, height / 2, z);
+    this.auraWall.scale.set(radius, height, radius);
+    this.auraWall.material.opacity = opacity;
+    this.auraWall.material.color.set(color);
+  }
+
   /** Expanding heat ring; k in 0..1. */
   wave(x, z, k, radius) {
     if (k <= 0 || k >= 1) return;
@@ -200,6 +270,8 @@ export class Film {
     this.mistRing.position.set(x, 0.5, z);
     this.mistRing.scale.setScalar(radius * (0.98 + 0.22 * k));
     this.mistRing.material.opacity = 0.9 * Math.sin(Math.PI * Math.min(1, k * 1.15));
+    // icy shimmer standing on the fence line while it frosts over
+    this.aura(x, z, radius, 1.4 + radius * 0.14, 0.55 * Math.sin(Math.PI * Math.min(1, k * 1.15)), 0xb4d6ff);
     const n = Math.round(clamp(radius * 2.2, 8, 40) * clock.dt * 6 * (1 - k * 0.6));
     for (let i = 0; i < n; i++) {
       const a = this.rng() * Math.PI * 2;
@@ -322,6 +394,7 @@ export class Film {
     frost.value = 0;
     frostBase.value = 0.3;
     this.hud.begin();
+    this.grade = shot.grade || NO_GRADE;
     shot.update(local, dt);
 
     for (const a of this.actors) if (a.group.visible) a.update(dt);
@@ -379,7 +452,75 @@ export class Film {
 
     this.hud.setState(hudState(T));
     this.hud.finish();
-    this.renderer.render(this.scene, this.camera);
+    this.draw();
+  }
+
+  buildPost() {
+    const target = (w, h, samples) => {
+      const rt = new THREE.WebGLRenderTarget(w, h, { samples, depthBuffer: samples > 0 });
+      rt.texture.colorSpace = THREE.SRGBColorSpace;
+      rt.texture.minFilter = rt.texture.magFilter = THREE.LinearFilter;
+      rt.texture.generateMipmaps = false;
+      return rt;
+    };
+    this.sceneRT = target(VIEW_W, VIEW_H, 4);
+    this.glowRT = [target(VIEW_W / 4, VIEW_H / 4, 0), target(VIEW_W / 4, VIEW_H / 4, 0)];
+    const mat = (fragmentShader, uniforms) => new THREE.ShaderMaterial({ vertexShader: POST_VERT, fragmentShader, uniforms, depthTest: false, depthWrite: false });
+    this.brightMat = mat(BRIGHT_FRAG, { tScene: { value: null } });
+    this.blurMat = mat(BLUR_FRAG, { tScene: { value: null }, uDir: { value: new THREE.Vector2() } });
+    this.gradeMat = mat(GRADE_FRAG, {
+      tScene: { value: null },
+      tGlow: { value: null },
+      uGlow: { value: 0.5 },
+      uLift: { value: new THREE.Vector3() },
+      uGamma: { value: new THREE.Vector3(1, 1, 1) },
+      uGain: { value: new THREE.Vector3(1, 1, 1) },
+      uSat: { value: 1 },
+    });
+    this.postQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.brightMat);
+    this.postQuad.frustumCulled = false;
+    this.postScene = new THREE.Scene();
+    this.postScene.add(this.postQuad);
+    this.postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  }
+
+  /** Size the canvas and the off-screen targets; ratio = device pixels per stage pixel. */
+  setSize(ratio) {
+    this.renderer.setPixelRatio(ratio);
+    this.renderer.setSize(VIEW_W, VIEW_H, false);
+    const w = Math.round(VIEW_W * ratio);
+    const h = Math.round(VIEW_H * ratio);
+    this.sceneRT.setSize(w, h);
+    for (const rt of this.glowRT) rt.setSize(Math.round(w / 4), Math.round(h / 4));
+  }
+
+  draw() {
+    const r = this.renderer;
+    const pass = (material, input, output) => {
+      material.uniforms.tScene.value = input.texture;
+      this.postQuad.material = material;
+      r.setRenderTarget(output);
+      r.render(this.postScene, this.postCam);
+    };
+    r.setRenderTarget(this.sceneRT);
+    r.render(this.scene, this.camera);
+    const [a, b] = this.glowRT;
+    pass(this.brightMat, this.sceneRT, a);
+    for (let i = 0; i < 2; i++) {
+      this.blurMat.uniforms.uDir.value.set((1 + i) / a.width, 0);
+      pass(this.blurMat, a, b);
+      this.blurMat.uniforms.uDir.value.set(0, (1 + i) / a.height);
+      pass(this.blurMat, b, a);
+    }
+    const g = this.grade;
+    const u = this.gradeMat.uniforms;
+    u.tGlow.value = a.texture;
+    u.uGlow.value = g.glow;
+    u.uLift.value.fromArray(g.lift);
+    u.uGamma.value.fromArray(g.gamma);
+    u.uGain.value.fromArray(g.gain);
+    u.uSat.value = g.sat;
+    pass(this.gradeMat, this.sceneRT, null);
   }
 
   /** Flakes live in a box in front of the lens, so every shot gets the same density whatever its framing. */

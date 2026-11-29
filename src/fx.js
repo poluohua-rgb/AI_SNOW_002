@@ -125,10 +125,10 @@ export function skyTexture() {
   const [c, ctx] = canvas(w, h);
   const rng = mulberry32(31);
   const grad = ctx.createLinearGradient(0, 0, 0, h);
-  grad.addColorStop(0, '#1d335c');
-  grad.addColorStop(0.45, '#2c4a7c');
-  grad.addColorStop(0.8, '#3f5f93');
-  grad.addColorStop(1, '#6f8bb6');
+  grad.addColorStop(0, '#1a2c4e');
+  grad.addColorStop(0.4, '#34507c');
+  grad.addColorStop(0.75, '#4c6a98');
+  grad.addColorStop(1, '#7f9bc2');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, w, h);
   // blobs are stretched along the wind direction (rising to the right)
@@ -148,16 +148,20 @@ export function skyTexture() {
   const bank = (cx, cy, spreadX, spreadY, n, color, a0, a1, r0, r1) => {
     for (let i = 0; i < n; i++) blob(cx + (rng() - 0.5) * spreadX, cy + (rng() - 0.5) * spreadY, r0 + rng() * (r1 - r0), color, a0 + rng() * (a1 - a0));
   };
-  bank(400, 250, 640, 190, 20, '112,140,186', 0.06, 0.15, 40, 100);
-  bank(300, 300, 420, 120, 26, '170,192,226', 0.06, 0.17, 14, 46);
-  bank(610, 160, 320, 90, 16, '150,176,214', 0.05, 0.15, 16, 46);
+  // The end card sees roughly x 350..675, y 130..570 of this texture.
+  bank(430, 265, 560, 200, 22, '120,150,196', 0.06, 0.13, 50, 110);
+  bank(440, 270, 250, 130, 34, '160,186,222', 0.05, 0.14, 16, 44);
+  bank(410, 250, 170, 90, 20, '190,210,236', 0.05, 0.12, 9, 24);
+  bank(640, 380, 150, 110, 16, '150,176,214', 0.06, 0.15, 18, 50);
   bank(190, 170, 300, 100, 14, '140,166,208', 0.05, 0.14, 16, 46);
   bank(830, 330, 300, 240, 22, '14,26,56', 0.1, 0.22, 36, 90);
+  bank(630, 200, 150, 120, 12, '18,30,60', 0.08, 0.18, 30, 70);
+  bank(360, 150, 120, 60, 8, '16,28,58', 0.08, 0.16, 26, 60);
   bank(120, 430, 260, 120, 14, '16,30,62', 0.08, 0.2, 30, 80);
-  bank(540, 420, 520, 90, 16, '20,36,72', 0.07, 0.16, 26, 70);
-  bank(512, 70, 1000, 110, 22, '12,22,50', 0.1, 0.2, 44, 110);
-  bank(512, 575, 1000, 80, 24, '120,146,190', 0.05, 0.12, 26, 70);
-  for (let i = 0; i < 70; i++) blob(rng() * w, 120 + rng() * 380, 5 + rng() * 12, '190,210,238', 0.04 + rng() * 0.09, 4);
+  bank(470, 430, 360, 70, 12, '30,48,84', 0.06, 0.13, 26, 70);
+  bank(512, 70, 1000, 110, 22, '12,22,50', 0.07, 0.15, 44, 110);
+  bank(512, 560, 1000, 80, 26, '140,166,206', 0.06, 0.14, 26, 70);
+  for (let i = 0; i < 80; i++) blob(rng() * w, 120 + rng() * 380, 5 + rng() * 12, '196,214,240', 0.04 + rng() * 0.09, 4);
   return texture(c);
 }
 
@@ -235,12 +239,12 @@ export class Flame {
       this.tongues.push({ sprite, x: x * 0.55, s, phase: i * 1.9 });
     });
     this.halo = new THREE.Sprite(
-      new THREE.SpriteMaterial({ map: softDotTexture('rgba(255,170,70,0.9)', 'rgba(255,120,40,0)', 'rgba(255,140,50,0.35)'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.55 * halo }),
+      new THREE.SpriteMaterial({ map: softDotTexture('rgba(255,170,70,0.9)', 'rgba(255,120,40,0)', 'rgba(255,140,50,0.35)'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.3 * halo }),
     );
     this.halo.position.y = 0.35;
     this.halo.scale.setScalar(2.6);
     this.halo.renderOrder = 4;
-    this.haloLevel = 0.55 * halo;
+    this.haloLevel = 0.3 * halo;
     this.group.add(this.halo);
     this.group.scale.setScalar(size);
   }

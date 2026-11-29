@@ -4,8 +4,8 @@
   "private": true,
   "description": "Three.js recreation of the AI_SNOW_002 reference video: a 67.6 s low-poly snow-survival sequence (portrait 720x900)",
   "scripts": {
-    "build": "esbuild src/main.js --bundle --minify --format=iife --target=es2020 --outfile=dist/app.js",
-    "dev": "esbuild src/main.js --bundle --format=iife --target=es2020 --outfile=dist/app.js --servedir=. --watch",
+    "build": "esbuild src/main.js --bundle --minify --format=iife --target=es2020 --outfile=dist/app.js --loader:.glb=binary --loader:.png=dataurl --loader:.jpg=dataurl",
+    "dev": "esbuild src/main.js --bundle --format=iife --target=es2020 --outfile=dist/app.js --servedir=. --watch --loader:.glb=binary --loader:.png=dataurl --loader:.jpg=dataurl",
     "start": "python3 -m http.server 8080"
   },
   "dependencies": {

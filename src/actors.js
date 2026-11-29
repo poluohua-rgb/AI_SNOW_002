@@ -1,56 +1,60 @@
 import * as THREE from 'three';
+import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { angleLerp, clock } from './util.js';
-import { part, merged, plainSmooth, plainFlat, makePlankStack, box, cyl, cone, ball, torus, lathe } from './world.js';
+import { part, merged, plainSmooth, plainFlat, makePlankStack, box, cyl, cone, ball, torus } from './world.js';
+import { assets, teamTexture } from './assets.js';
 
-const SKIN = 0xf1c9a5;
-const DARK = 0x3b3550;
-
+/** coat: [dark, light] range for the cloth; fur: hood trim; leather: optional tint for straps, boots and sleeves. */
 export const STYLES = {
-  blue: { coat: 0x2f86e0, hood: 0x2a78d0, fur: 0xf4f6fa, mitt: 0x2b2b33, boot: 0x4a3326, strap: 0x7a4a2e, beard: 0x6b4630, trousers: 0x2b3a66 },
-  red: { coat: 0xc8363c, hood: 0xc8363c, fur: 0xa62c32, mitt: 0x8a2228, boot: 0x5a3a28, strap: 0x7a2a2a, beard: 0, trousers: 0xa62c32 },
-  tan: { coat: 0xb9803f, hood: 0x8a5a36, fur: 0xf3efe6, mitt: 0x4a3326, boot: 0x4a3326, strap: 0x6b4630, beard: 0x5a3a26, trousers: 0x5a4636 },
-  teal: { coat: 0x2fa7b8, hood: 0x268c9c, fur: 0xf3efe6, mitt: 0x2b2b33, boot: 0x4a3326, strap: 0x6b4630, beard: 0, trousers: DARK },
-  olive: { coat: 0x8a8f4a, hood: 0x6f5a3a, fur: 0xf3efe6, mitt: 0x4a3326, boot: 0x4a3326, strap: 0x6b4630, beard: 0x5a3a26, trousers: DARK },
-  rose: { coat: 0xd0605a, hood: 0xb84e4a, fur: 0xf3efe6, mitt: 0x4a3326, boot: 0x4a3326, strap: 0x6b4630, beard: 0, trousers: DARK },
+  blue: { coat: [0x123a7a, 0x3a8ff0], fur: 0xf4f6fa, leather: 0x3f63b4 },
+  red: { coat: [0x6e1016, 0xd8424a], fur: 0xb8343c, leather: 0x8a2a2e },
+  tan: { coat: [0x5a3a22, 0xc08a4c], fur: 0xf3efe6, leather: null },
+  teal: { coat: [0x0f4a55, 0x34b0c0], fur: 0xf3efe6, leather: null },
+  olive: { coat: [0x3d4020, 0x969a52], fur: 0xf3efe6, leather: null },
+  rose: { coat: [0x6a2422, 0xd66a62], fur: 0xf3efe6, leather: null },
 };
 
-const geomCache = {};
-function styleGeoms(name) {
-  if (geomCache[name]) return geomCache[name];
-  const s = STYLES[name];
-  const body = [
-    part(lathe([[0.001, 0.87], [0.13, 0.87], [0.2, 0.8], [0.215, 0.62], [0.25, 0.45], [0.3, 0.3], [0.26, 0.27], [0.001, 0.27]], 12), s.coat),
-    part(torus(0.285, 0.052, 12, 6), s.fur, [0, 0.31, 0], [Math.PI / 2, 0, 0]),
-    part(torus(0.228, 0.024, 12, 5), s.strap, [0, 0.56, 0], [Math.PI / 2, 0, 0]),
-    part(box(0.05, 0.36, 0.03), s.strap, [0.09, 0.7, -0.19], [0.12, 0, 0.42]),
-    part(box(0.05, 0.36, 0.03), s.strap, [-0.09, 0.7, -0.19], [0.12, 0, -0.42]),
-    part(box(0.05, 0.34, 0.03), s.strap, [0.09, 0.7, 0.2], [-0.12, 0, -0.42]),
-    part(torus(0.15, 0.055, 10, 6), s.fur, [0, 0.85, 0], [Math.PI / 2, 0, 0]),
-    part(ball(0.2, 12, 9), s.hood, [0, 1.03, -0.025]),
-    part(ball(0.15, 10, 8), SKIN, [0, 1.01, 0.075]),
-    part(torus(0.15, 0.045, 12, 6), s.fur, [0, 1.02, 0.1]),
-    part(ball(0.024, 5, 4), 0x2b2b33, [0.06, 1.03, 0.215]),
-    part(ball(0.024, 5, 4), 0x2b2b33, [-0.06, 1.03, 0.215]),
-  ];
-  if (s.beard) body.push(part(ball(0.1, 8, 6), s.beard, [0, 0.945, 0.13], [0, 0, 0], [1.15, 0.9, 0.8]));
-  const arm = merged([
-    part(cyl(0.062, 0.07, 0.3, 7), s.coat, [0, -0.15, 0]),
-    part(ball(0.075, 7, 5), s.coat, [0, 0, 0]),
-    part(cyl(0.085, 0.085, 0.07, 7), s.fur, [0, -0.3, 0]),
-    part(ball(0.075, 7, 6), s.mitt, [0, -0.37, 0]),
-  ]);
-  const leg = merged([part(cyl(0.075, 0.068, 0.26, 6), s.trousers, [0, -0.13, 0]), part(box(0.13, 0.11, 0.21), s.boot, [0, -0.29, 0.03])]);
-  geomCache[name] = { body: merged(body), arm, leg };
-  return geomCache[name];
+// The rigged figure stands 1.25 units tall before the group scale, like the puppet it replaced.
+const MODEL_H = 1.25;
+const styleMats = {};
+function styleMaterial(name) {
+  if (!styleMats[name]) {
+    const s = STYLES[name];
+    styleMats[name] = new THREE.MeshLambertMaterial({ map: teamTexture(name, s.coat[0], s.coat[1], s.leather) });
+  }
+  return styleMats[name];
 }
 
 let axeGeom;
 let gunGeom;
+const furGeoms = {};
+function furGeom(color) {
+  if (!furGeoms[color]) {
+    furGeoms[color] = merged([
+      part(torus(0.44, 0.105, 16, 7), color, [0, 0.4, 0.3], [-0.12, 0, 0], [1, 1.05, 1]),
+      part(torus(0.4, 0.09, 14, 6), color, [0, -0.03, 0.02], [Math.PI / 2, 0, 0], [1, 0.95, 1]),
+    ]);
+  }
+  return furGeoms[color];
+}
 
-/** Keyframe-driven puppet: callers set position/yaw, `moving`, `pose` and `carry`. */
+// clip, playback rate, loop
+const POSES = {
+  idle: ['Idle', 1],
+  run: ['Running_A', 1],
+  chop: ['1H_Melee_Attack_Chop', 2.1],
+  cheer: ['Cheer', 1.5],
+  arms: ['Cheer', 2.2],
+  aim: ['2H_Ranged_Aiming', 1],
+  fleeLegs: ['RunLegs', 1],
+  fleeArms: ['CheerArms', 2.4],
+};
+
+/** Rigged settler driven by keyframes: callers set position/yaw, `moving`, `pose` and `carry`. */
 export class Settler {
   constructor(styleName = 'blue', index = 0) {
-    const geoms = styleGeoms(styleName);
+    const src = assets.settler;
+    const style = STYLES[styleName];
     this.phase = index * 1.7;
     this.index = index;
     this.moving = false;
@@ -63,42 +67,60 @@ export class Settler {
     this.group.scale.setScalar(1.35);
     this.inner = new THREE.Group();
     this.group.add(this.inner);
-    const add = (geom, x, y) => {
-      const m = new THREE.Mesh(geom, plainSmooth);
-      m.castShadow = true;
-      m.position.set(x, y, 0);
-      this.inner.add(m);
-      return m;
-    };
-    this.body = add(geoms.body, 0, 0);
-    this.legL = add(geoms.leg, -0.09, 0.36);
-    this.legR = add(geoms.leg, 0.09, 0.36);
-    this.armL = add(geoms.arm, -0.25, 0.77);
-    this.armR = add(geoms.arm, 0.25, 0.77);
+    this.model = cloneSkinned(src.scene);
+    this.model.scale.setScalar(MODEL_H / (src.height - 0.16));
+    this.inner.add(this.model);
+    const material = styleMaterial(styleName);
+    const bones = {};
+    this.model.traverse((o) => {
+      if (o.isMesh) {
+        o.material = material;
+        o.castShadow = true;
+        o.frustumCulled = false;
+        if (/Cape/.test(o.name)) o.visible = false;
+      }
+      if (o.isBone) bones[o.name] = o;
+    });
+    this.bones = bones;
+    // the pack's heads are very large; a smaller one sits closer to the reference's proportions
+    bones.head.scale.setScalar(0.85);
+
+    const fur = new THREE.Mesh(furGeom(style.fur), plainSmooth);
+    fur.castShadow = true;
+    bones.head.add(fur);
 
     if (!axeGeom) {
       axeGeom = merged([
-        part(cyl(0.02, 0.02, 0.5, 5), 0x6f4a2e, [0, 0, 0.2], [Math.PI / 2, 0, 0]),
-        part(box(0.04, 0.2, 0.15), 0xcfd6e2, [0, -0.06, 0.42]),
+        part(cyl(0.035, 0.035, 0.95, 5), 0x6f4a2e, [0, 0.3, 0]),
+        part(box(0.3, 0.34, 0.07), 0xcfd6e2, [0.16, 0.66, 0]),
       ]);
       gunGeom = merged([
-        part(box(0.045, 0.06, 0.62), 0x4a3326, [0, 0, 0.16]),
-        part(cyl(0.018, 0.018, 0.4, 5), 0x2b2b33, [0, 0.02, 0.6], [Math.PI / 2, 0, 0]),
+        part(box(1.1, 0.1, 0.08), 0x4a3326, [0.25, 0, 0]),
+        part(cyl(0.03, 0.03, 0.7, 5), 0x2b2b33, [1.05, 0.02, 0], [0, 0, Math.PI / 2]),
       ]);
     }
     this.axe = new THREE.Mesh(axeGeom, plainFlat);
-    this.axe.position.set(0, -0.37, 0);
     this.axe.visible = false;
-    this.armR.add(this.axe);
+    this.axe.castShadow = true;
+    bones.handslotr.add(this.axe);
     this.gun = new THREE.Mesh(gunGeom, plainFlat);
-    this.gun.position.set(-0.08, -0.37, 0);
-    this.gun.rotation.x = Math.PI / 2 - 0.1;
     this.gun.visible = false;
-    this.armR.add(this.gun);
+    bones.handslotr.add(this.gun);
     this.stack = makePlankStack();
-    this.stack.position.set(0, 0.52, -0.34);
+    this.stack.position.set(0, 0.5, -0.36);
     this.stack.visible = false;
     this.inner.add(this.stack);
+
+    this.mixer = new THREE.AnimationMixer(this.model);
+    this.actions = {};
+    this.weights = {};
+    for (const [key, [clipName]] of Object.entries(POSES)) {
+      const action = this.mixer.clipAction(src.clips[clipName].clone());
+      action.play();
+      action.setEffectiveWeight(key === 'idle' ? 1 : 0);
+      this.actions[key] = action;
+      this.weights[key] = key === 'idle' ? 1 : 0;
+    }
   }
 
   get pos() {
@@ -111,7 +133,7 @@ export class Settler {
 
   /** World position of the rifle muzzle (valid in the 'aim' pose). */
   muzzle(out) {
-    return this.gun.localToWorld(out.set(0, 0.02, 0.82));
+    return this.gun.localToWorld(out.set(1.45, 0.02, 0));
   }
 
   update(dt) {
@@ -119,107 +141,195 @@ export class Settler {
     this.axe.visible = this.pose === 'chop';
     this.gun.visible = this.pose === 'aim';
     const t = clock.t;
-    let bob = 0;
-    let lean = 0;
-    let legs = 0;
-    let aL = 0;
-    let aR = 0;
-    let zL = 0.08;
-    let zR = -0.08;
-    if (this.moving) {
-      this.phase += dt * 13;
-      const s = Math.sin(this.phase);
-      legs = s * 0.95;
-      aL = -s * 0.75;
-      aR = s * 0.75;
-      bob = Math.abs(Math.cos(this.phase)) * 0.06;
-      lean = 0.2;
-    } else {
-      bob = Math.sin(t * 2.2 + this.index) * 0.006;
+    if (this.moving) this.phase += dt * 13;
+    const cycle = this.phase / (Math.PI * 2);
+
+    const want = {};
+    if (this.pose === 'flee') {
+      want.fleeLegs = 1;
+      want.fleeArms = 1;
+    } else if (this.pose !== 'idle') want[this.pose] = 1;
+    else want[this.moving ? 'run' : 'idle'] = 1;
+    // a jump on the timeline (or the first frame) lands on the pose directly, otherwise poses cross-fade
+    const rate = dt > 0 && dt < 0.2 ? Math.min(1, dt / 0.09) : 1;
+    let total = 0;
+    for (const key in this.actions) {
+      const w = this.weights[key] + ((want[key] || 0) - this.weights[key]) * rate;
+      this.weights[key] = w;
+      total += w;
     }
-    if (this.pose === 'chop') {
-      const k = (t * 2 + this.index * 0.37) % 1;
-      const swing = k < 0.6 ? -1.0 - (k / 0.6) * 1.8 : -2.8 + ((k - 0.6) / 0.4) * 2.4;
-      aR = swing;
-      aL = swing * 0.85;
-      zL = -0.35;
-      zR = 0.35;
-      lean = k < 0.6 ? -0.12 : 0.24;
-    } else if (this.pose === 'cheer') {
-      bob = Math.abs(Math.sin(t * 7 + this.index)) * 0.24;
-      aL = aR = -2.75;
-      zL = -0.3 + Math.sin(t * 14) * 0.15;
-      zR = 0.3 - Math.sin(t * 14) * 0.15;
-    } else if (this.pose === 'arms') {
-      aL = aR = -2.9;
-      zL = -0.45 + Math.sin(t * 16 + this.index) * 0.2;
-      zR = 0.45 - Math.sin(t * 16 + this.index) * 0.2;
-    } else if (this.pose === 'flee') {
-      aL = -2.7 + Math.sin(this.phase) * 0.3;
-      aR = -2.7 - Math.sin(this.phase) * 0.3;
-      zL = -0.5;
-      zR = 0.5;
-      lean = 0.28;
-    } else if (this.pose === 'aim') {
-      const kick = Math.max(0, 1 - ((t * 5 + this.index * 0.31) % 1) * 4);
-      aR = -1.5 + kick * 0.14;
-      aL = -1.35 + kick * 0.1;
-      zL = -0.5;
-      zR = 0.12;
-      lean = -0.05 - kick * 0.06;
-    } else if (this.stack.visible) {
-      aL = aR = this.moving ? -0.5 : -0.35;
-      lean += 0.12;
+    for (const key in this.actions) {
+      const action = this.actions[key];
+      const w = this.weights[key];
+      action.enabled = w > 0.001;
+      action.setEffectiveWeight(w);
+      const [, speed] = POSES[key];
+      const dur = action.getClip().duration;
+      let time;
+      if (key === 'run' || key === 'fleeLegs') time = cycle * dur;
+      else if (key === 'chop') time = ((t * 2 + this.index * 0.37) % 1) * dur;
+      else time = (t + this.index * 0.41) * speed;
+      action.time = ((time % dur) + dur) % dur;
     }
-    this.legL.rotation.x = legs;
-    this.legR.rotation.x = -legs;
-    this.armL.rotation.set(aL, 0, zL);
-    this.armR.rotation.set(aR, 0, zR);
+    void total;
+    this.mixer.update(0);
+
+    const lean = this.pose === 'flee' ? 0.22 : this.moving ? 0.1 : 0;
     this.inner.rotation.x = lean + this.spin;
     this.inner.position.y = this.spin ? 0.5 : 0;
-    this.group.position.y = bob + this.lift;
+    this.group.position.y = this.lift;
     this.moving = false;
   }
 }
 
-const FUR = 0xf7f8fc;
-const FUR_SHADE = 0xdfe5f2;
-const FUR_GREY = 0xbcc3d4;
+// ---------------------------------------------------------------- bear
+
+const FUR = new THREE.Color(0xf6f6f8);
+const FUR_LOW = new THREE.Color(0xd2d9e8);
+
+/** Tube with elliptical cross-sections through [[z, y, rx, ry], ...]; closed at both ends. */
+function loft(rings, seg = 14) {
+  const pos = [];
+  const idx = [];
+  const n = rings.length;
+  for (let i = 0; i < n; i++) {
+    const [z, y, rx, ry] = rings[i];
+    for (let j = 0; j < seg; j++) {
+      const a = (j / seg) * Math.PI * 2;
+      pos.push(Math.cos(a) * rx, y + Math.sin(a) * ry, z);
+    }
+  }
+  for (let i = 0; i < n - 1; i++) {
+    for (let j = 0; j < seg; j++) {
+      const a = i * seg + j;
+      const b = i * seg + ((j + 1) % seg);
+      const c = a + seg;
+      const d = b + seg;
+      idx.push(a, b, c, b, d, c);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
+/** Tint a fur mesh so undersides and low parts fall into cool shade, as if lit from an overcast sky. */
+function shadeFur(geom, yLow, yHigh) {
+  const p = geom.attributes.position;
+  const nrm = geom.attributes.normal;
+  const col = geom.attributes.color;
+  const c = new THREE.Color();
+  for (let i = 0; i < p.count; i++) {
+    c.fromBufferAttribute(col, i);
+    if (c.r < 0.8 || c.b < 0.8) continue;
+    const up = THREE.MathUtils.smoothstep(nrm.getY(i), -0.75, 0.45);
+    const high = THREE.MathUtils.smoothstep(p.getY(i), yLow, yHigh);
+    const k = 0.3 + 0.7 * up * (0.55 + 0.45 * high);
+    c.copy(FUR_LOW).lerp(FUR, k);
+    col.setXYZ(i, c.r, c.g, c.b);
+  }
+  return geom;
+}
 
 let bearGeoms;
 function buildBearGeoms() {
+  const W = 0xffffff;
+  // torso: rump to shoulder hump, origin on the ground under the middle of the body
   const body = [
-    part(ball(0.75, 14, 10), FUR, [0, 1.0, -0.12], [0, 0, 0], [0.98, 0.92, 1.5]),
-    part(ball(0.62, 12, 9), FUR, [0, 1.14, 0.5], [0, 0, 0], [1.0, 0.95, 1.0]),
-    part(ball(0.66, 12, 9), FUR, [0, 1.02, -0.72], [0, 0, 0], [1.0, 0.95, 1.0]),
-    part(ball(0.6, 12, 8), FUR_SHADE, [0, 0.78, -0.1], [0, 0, 0], [0.9, 0.6, 1.5]),
-    part(ball(0.46, 10, 8), FUR, [0, 1.18, 0.9]),
-    part(ball(0.14, 7, 5), FUR, [0, 1.05, -1.3]),
+    part(
+      loft([
+        [-1.42, 0.98, 0.02, 0.02],
+        [-1.36, 0.99, 0.3, 0.3],
+        [-1.18, 1.02, 0.52, 0.52],
+        [-0.85, 1.05, 0.66, 0.64],
+        [-0.4, 1.02, 0.72, 0.66],
+        [0.05, 1.0, 0.72, 0.64],
+        [0.45, 1.06, 0.68, 0.64],
+        [0.8, 1.13, 0.6, 0.6],
+        [1.05, 1.14, 0.46, 0.48],
+        [1.2, 1.12, 0.3, 0.32],
+        [1.26, 1.1, 0.02, 0.02],
+      ]),
+      W,
+    ),
+    part(ball(0.1, 6, 5), W, [0, 1.1, -1.42], [0, 0, 0], [1, 1, 1.2]),
+  ];
+  const neck = [
+    part(
+      loft([
+        [-0.3, 0.02, 0.02, 0.02],
+        [-0.22, 0.02, 0.4, 0.42],
+        [0.05, 0.0, 0.46, 0.46],
+        [0.4, -0.05, 0.4, 0.4],
+        [0.7, -0.1, 0.34, 0.34],
+        [0.8, -0.1, 0.02, 0.02],
+      ]),
+      W,
+    ),
   ];
   const head = [
-    part(ball(0.37, 12, 9), FUR, [0, 0, 0.12], [0, 0, 0], [1.0, 0.9, 1.08]),
-    part(ball(0.21, 10, 7), FUR_SHADE, [0, -0.04, 0.46], [0, 0, 0], [0.92, 0.7, 1.25]),
-    part(ball(0.075, 7, 5), 0x23232b, [0, 0.0, 0.72]),
-    part(ball(0.035, 5, 4), 0x23232b, [0.16, 0.1, 0.4]),
-    part(ball(0.035, 5, 4), 0x23232b, [-0.16, 0.1, 0.4]),
-    part(ball(0.11, 7, 5), FUR_SHADE, [0.25, 0.3, 0.05]),
-    part(ball(0.11, 7, 5), FUR_SHADE, [-0.25, 0.3, 0.05]),
-    part(ball(0.15, 8, 6), 0x7a1f2a, [0, -0.13, 0.4], [0, 0, 0], [0.85, 0.5, 1.3]),
+    part(
+      loft([
+        [-0.32, 0.02, 0.02, 0.02],
+        [-0.26, 0.02, 0.26, 0.25],
+        [-0.08, 0.04, 0.35, 0.32],
+        [0.14, 0.03, 0.34, 0.3],
+        [0.34, -0.02, 0.25, 0.22],
+        [0.56, -0.07, 0.18, 0.155],
+        [0.72, -0.1, 0.14, 0.12],
+        [0.78, -0.11, 0.02, 0.02],
+      ]),
+      W,
+    ),
+    part(ball(0.075, 8, 6), 0x202028, [0, -0.06, 0.77], [0, 0, 0], [1.1, 0.8, 0.8]),
+    part(ball(0.036, 6, 5), 0x202028, [0.2, 0.13, 0.26]),
+    part(ball(0.036, 6, 5), 0x202028, [-0.2, 0.13, 0.26]),
+    part(ball(0.1, 8, 6), W, [0.27, 0.3, -0.06], [0, 0, 0], [0.9, 1, 0.55]),
+    part(ball(0.1, 8, 6), W, [-0.27, 0.3, -0.06], [0, 0, 0], [0.9, 1, 0.55]),
+    part(ball(0.055, 6, 5), 0xc9b9bd, [0.27, 0.29, -0.02], [0, 0, 0], [0.9, 1, 0.5]),
+    part(ball(0.055, 6, 5), 0xc9b9bd, [-0.27, 0.29, -0.02], [0, 0, 0], [0.9, 1, 0.5]),
+    part(ball(0.13, 8, 6), 0x6a1b26, [0, -0.17, 0.44], [0, 0, 0], [0.9, 0.35, 1.9]),
   ];
+  for (const x of [-0.085, 0.085]) head.push(part(cone(0.028, 0.11, 5), 0xfffdf2, [x, -0.2, 0.68], [Math.PI, 0, 0]));
   const jaw = [
-    part(ball(0.17, 8, 6), FUR_SHADE, [0, -0.02, 0.24], [0, 0, 0], [0.85, 0.5, 1.4]),
-    part(cone(0.025, 0.08, 4), 0xffffff, [0.08, 0.06, 0.4]),
-    part(cone(0.025, 0.08, 4), 0xffffff, [-0.08, 0.06, 0.4]),
+    part(
+      loft([
+        [-0.05, 0, 0.02, 0.02],
+        [0.0, 0, 0.17, 0.06],
+        [0.3, -0.01, 0.15, 0.07],
+        [0.5, -0.01, 0.11, 0.055],
+        [0.56, -0.01, 0.02, 0.02],
+      ], 10),
+      W,
+    ),
+    part(cone(0.026, 0.1, 5), 0xfffdf2, [0.07, 0.07, 0.47]),
+    part(cone(0.026, 0.1, 5), 0xfffdf2, [-0.07, 0.07, 0.47]),
+    part(ball(0.09, 6, 5), 0xd9808c, [0, 0.03, 0.27], [0, 0, 0], [0.9, 0.3, 2.0]),
   ];
-  const leg = [part(cyl(0.25, 0.2, 0.78, 8), FUR, [0, -0.36, 0]), part(ball(0.25, 8, 6), FUR, [0, 0, 0]), part(ball(0.23, 8, 6), FUR_SHADE, [0, -0.72, 0.07], [0, 0, 0], [1, 0.5, 1.3])];
-  for (const x of [-0.1, 0, 0.1]) leg.push(part(cone(0.03, 0.12, 4), 0x33333b, [x, -0.76, 0.34], [Math.PI / 2, 0, 0]));
+  // legs hang from the hip/shoulder pivot; the lower leg bends at a knee pivot 0.42 below it
+  const upper = [part(ball(0.33, 10, 8), W, [0, -0.12, 0], [0, 0, 0], [0.92, 1.35, 1.12]), part(cyl(0.24, 0.21, 0.3, 10), W, [0, -0.4, 0])];
+  const lower = [
+    part(cyl(0.215, 0.2, 0.42, 10), W, [0, -0.2, 0]),
+    part(ball(0.215, 8, 6), W, [0, 0, 0]),
+    part(ball(0.25, 10, 7), W, [0, -0.38, 0.09], [0, 0, 0], [1.02, 0.5, 1.4]),
+  ];
+  for (const x of [-0.12, -0.04, 0.04, 0.12]) lower.push(part(cone(0.026, 0.11, 4), 0x3a3a44, [x, -0.42, 0.42], [Math.PI / 2, 0, 0]));
   const spikes = [];
   for (let i = 0; i < 9; i++) {
     const z = -0.95 + i * 0.25;
-    for (const x of [-0.2, 0.2]) spikes.push(part(cone(0.1, 0.5 + (i % 3) * 0.1, 5), i % 2 ? 0x6b6f80 : 0x565a6c, [x + (i % 2 ? 0.05 : -0.05), 1.62 - Math.abs(i - 4.5) * 0.05, z], [-0.35, 0, x * 0.9]));
+    for (const x of [-0.2, 0.2]) spikes.push(part(cone(0.1, 0.5 + (i % 3) * 0.1, 5), i % 2 ? 0x6b6f80 : 0x565a6c, [x + (i % 2 ? 0.05 : -0.05), 1.66 - Math.abs(i - 4.5) * 0.04, z], [-0.35, 0, x * 0.9]));
   }
-  for (let i = 0; i < 6; i++) spikes.push(part(ball(0.3, 7, 5), FUR_GREY, [0, 1.4, -0.8 + i * 0.3], [0, 0, 0], [1.6, 0.5, 1]));
-  return { body: merged(body), head: merged(head), jaw: merged(jaw), leg: merged(leg), spikes: merged(spikes) };
+  return {
+    body: shadeFur(merged(body), 0.4, 1.5),
+    neck: shadeFur(merged(neck), -0.5, 0.3),
+    head: shadeFur(merged(head), -0.3, 0.2),
+    jaw: shadeFur(merged(jaw), -0.1, 0.05),
+    upper: shadeFur(merged(upper), -0.9, 0.1),
+    lower: shadeFur(merged(lower), -0.5, 0.2),
+    spikes: merged(spikes),
+  };
 }
 
 export class Bear {
@@ -245,14 +355,19 @@ export class Bear {
     };
     this.body = add(bearGeoms.body, this.inner, 0, 0, 0);
     if (spiky) add(bearGeoms.spikes, this.inner, 0, 0, 0);
-    this.head = add(bearGeoms.head, this.inner, 0, 1.2, 1.05);
-    this.jaw = add(bearGeoms.jaw, this.head, 0, -0.14, 0.18);
+    this.neck = add(bearGeoms.neck, this.inner, 0, 1.16, 1.0);
+    this.head = add(bearGeoms.head, this.neck, 0, -0.08, 0.86);
+    this.jaw = add(bearGeoms.jaw, this.head, 0, -0.17, 0.18);
     this.legs = [
-      [-0.4, 0.5],
-      [0.4, 0.5],
-      [-0.4, -0.72],
-      [0.4, -0.72],
-    ].map(([x, z]) => add(bearGeoms.leg, this.inner, x, 0.8, z));
+      [-0.42, 0.72],
+      [0.42, 0.72],
+      [-0.44, -0.9],
+      [0.44, -0.9],
+    ].map(([x, z]) => {
+      const hip = add(bearGeoms.upper, this.inner, x, 0.92, z);
+      const knee = add(bearGeoms.lower, hip, 0, -0.5, 0);
+      return { hip, knee };
+    });
   }
 
   get pos() {
@@ -262,25 +377,38 @@ export class Bear {
   update(dt) {
     const t = clock.t;
     this.group.rotation.y = this.yaw;
-    if (this.moving) this.phase += dt * 9;
+    if (this.moving) this.phase += dt * 8;
     const run = this.moving ? 1 : 0;
-    const front = Math.sin(this.phase) * 0.75 * run;
-    const hind = Math.sin(this.phase + 2.3) * 0.75 * run;
     const rear = this.rear;
-    const paw = rear * (-1.2 + Math.sin(t * 9) * 0.45);
-    this.legs[0].rotation.x = front + paw;
-    this.legs[1].rotation.x = front * 0.9 + rear * (-1.2 + Math.sin(t * 9 + 1.6) * 0.45);
-    this.legs[2].rotation.x = hind + rear * 1.0;
-    this.legs[3].rotation.x = hind * 0.9 + rear * 1.0;
+    // lateral-sequence walk: each leg swings forward quickly and pushes back slowly
+    const stride = (offset) => {
+      const p = this.phase + offset;
+      return [Math.sin(p) * 0.6 * run, Math.max(0, Math.cos(p)) * 0.75 * run];
+    };
+    const offsets = [0, Math.PI, Math.PI * 0.5, Math.PI * 1.5];
+    this.legs.forEach(({ hip, knee }, i) => {
+      const [swing, bend] = stride(offsets[i]);
+      const front = i < 2;
+      if (front) {
+        const paw = rear * (-1.25 + Math.sin(t * 9 + i * 1.6) * 0.45);
+        hip.rotation.x = swing + paw;
+        knee.rotation.x = -bend * 0.8 - rear * 0.35;
+      } else {
+        hip.rotation.x = swing + rear * 1.0;
+        knee.rotation.x = bend * 0.9 - rear * 0.2;
+      }
+    });
     const shake = rear > 0.5 ? Math.sin(t * 14) * 0.04 : 0;
-    this.inner.rotation.x = -rear * 1.1 + shake + Math.sin(this.phase + 0.8) * 0.07 * run;
-    this.inner.position.y = rear * 0.75 + Math.abs(Math.sin(this.phase)) * 0.08 * run + Math.sin(t * 2) * 0.01;
-    this.inner.position.z = -rear * 0.5;
-    this.inner.rotation.z = this.tilt * 1.5;
+    this.inner.rotation.x = -rear * 1.1 + shake + Math.sin(this.phase * 2 + 0.8) * 0.03 * run;
+    this.inner.position.y = rear * 0.95 + Math.abs(Math.sin(this.phase)) * 0.05 * run + Math.sin(t * 2) * 0.01;
+    this.inner.position.z = -rear * 0.6;
+    this.inner.rotation.z = this.tilt * 1.5 + Math.sin(this.phase) * 0.035 * run;
     const open = Math.max(this.roar, rear * (0.6 + 0.4 * Math.abs(Math.sin(t * 5))));
-    this.jaw.rotation.x = open * 0.7;
-    this.head.rotation.x = rear * 0.75 - open * 0.25 + Math.sin(t * 1.7) * 0.04;
-    this.head.rotation.y = rear > 0.3 ? Math.sin(t * 6) * 0.12 : Math.sin(t * 0.9) * 0.1 * (1 - run);
+    this.jaw.rotation.x = open * 0.62;
+    // head carried low when walking, thrown up and forward when roaring
+    this.neck.rotation.x = 0.3 - rear * 0.25 - open * 0.3 + Math.sin(this.phase * 2) * 0.05 * run;
+    this.neck.rotation.y = rear > 0.3 ? Math.sin(t * 6) * 0.1 : Math.sin(t * 0.9) * 0.12 * (1 - run);
+    this.head.rotation.x = 0.1 + rear * 0.7 - open * 0.3 + Math.sin(t * 1.7) * 0.03;
     this.material.emissive.setRGB(this.flash * 0.9, this.flash * 0.2, this.flash * 0.15);
     this.moving = false;
   }

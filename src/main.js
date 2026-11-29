@@ -1,6 +1,7 @@
 import { Film } from './film.js';
 import { VIEW_W, VIEW_H, DURATION } from './config.js';
 import { Soundtrack, renderOffline } from './audio.js';
+import { loadAssets } from './assets.js';
 
 const stage = document.getElementById('stage');
 const params = new URLSearchParams(location.search);
@@ -13,8 +14,7 @@ function start() {
     const left = (window.innerWidth - VIEW_W * scale) / 2;
     const top = (window.innerHeight - VIEW_H * scale) / 2;
     stage.style.transform = `translate(${left.toFixed(1)}px, ${top.toFixed(1)}px) scale(${scale})`;
-    film.renderer.setPixelRatio(Math.min(2, Math.max(1, (window.devicePixelRatio || 1) * scale)));
-    film.renderer.setSize(VIEW_W, VIEW_H, false);
+    film.setSize(Math.min(2, Math.max(1, (window.devicePixelRatio || 1) * scale)));
   }
   window.addEventListener('resize', fit);
   fit();
@@ -101,4 +101,4 @@ function start() {
 
 // the logo lettering is laid out from glyph metrics, so the font has to be in before the HUD is built
 const fonts = document.fonts ? Promise.race([document.fonts.load("10px 'Russo One'"), new Promise((resolve) => setTimeout(resolve, 2500))]) : Promise.resolve();
-fonts.catch(() => {}).then(start);
+Promise.all([fonts.catch(() => {}), loadAssets()]).then(start);
