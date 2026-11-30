@@ -25,6 +25,7 @@ const TEMPLATES = {
   wait: () => SVG.wait,
   say: () => '<b></b>',
   bubble: () => `<i>${SVG.log}</i><u>${SVG.up}</u><s>!</s>`,
+  bubbleOk: () => `<i>${SVG.log}</i><s>\u2714</s>`,
   hand: () => SVG.hand,
   spark: () => SVG.spark,
   btnRepair: () => `<i>${SVG.wrench}</i><b>Repair</b>`,

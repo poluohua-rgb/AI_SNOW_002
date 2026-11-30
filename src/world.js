@@ -206,10 +206,10 @@ export function pineGeometry(variant = 0, detail = 1) {
       const r = 0.7 - 0.19 * i;
       const y = 1.5 + i * 0.62;
       // needles show in the notches between the snow-laden points and as a rim under them
-      parts.push(part(starCone(r * 0.62, 1.1, 6, 0.9), NEEDLE_DARK, [0, y, 0], [0, i * 0.5, 0]));
+      parts.push(part(starCone(r * 0.62, 1.1, 6, 0.9), 0x40394f, [0, y, 0], [0, i * 0.5, 0]));
       parts.push(part(starCone(r, 1.02, 6, 0.5), i === 0 ? 0xe9eef7 : SNOW_TOP, [0, y + 0.2, 0], [0, i * 0.5, 0]));
     }
-    pineGeoms[key] = bakeShade(merged(parts), { low: 1.2, high: 3.2, tint: 0xa3b3d2, floor: 0.82, under: 0.6 });
+    pineGeoms[key] = bakeShade(merged(parts), { low: 1.2, high: 3.2, tint: 0xaaa8cc, floor: 0.82, under: 0.6 });
     return pineGeoms[key];
   }
   if (detail === 2) {
@@ -373,22 +373,24 @@ export function makePlankStack() {
 // ---------------------------------------------------------------- cabins
 
 const cabinCache = {};
+const cabinGlows = {};
 let cabinGlow;
 const ROOFS = {
   blue: { roof: 0x3a4b8e, light: 0x4759a2, dark: 0x2a3566, snow: 0.38, frostTone: 0x8ba2de },
   red: { roof: 0xa8323c, light: 0xb83a44, dark: 0x7c2630, snow: 0.5, frostTone: 0xf0f3fa },
   gray: { roof: 0x77829f, light: 0x8792b0, dark: 0x5c6682, snow: 0.45, frostTone: 0xdde4f4 },
   city: { roof: 0x5a4a46, light: 0x6a5852, dark: 0x463a37, snow: 0.34, frostTone: 0xf1f4fb },
-  town: { roof: 0x56423c, light: 0x644e46, dark: 0x3e302c, snow: 0.2, frostTone: 0xc9d2e2, drift: 1 },
-  town2: { roof: 0x4f413f, light: 0x5d4f4b, dark: 0x3a2f2d, snow: 0.12, frostTone: 0xc4cddd, drift: 0 },
+  town: { roof: 0x56423c, light: 0x644e46, dark: 0x3e302c, snow: 0.34, frostTone: 0xc9d2e2, drift: 3 },
+  town2: { roof: 0x4f413f, light: 0x5d4f4b, dark: 0x3a2f2d, snow: 0.24, frostTone: 0xc4cddd, drift: 2, shape: [1.38, 0.9, 1.0] },
+  town4: { roof: 0x4a3c3a, light: 0x57474a, dark: 0x352b2c, snow: 0.8, frostTone: 0xe6ebf5, drift: 6, shape: [1.12, 1.0, 1.2] },
   snowy: { roof: 0x6b5148, light: 0x7a5e52, dark: 0x4a3a35, snow: 0.7, frostTone: 0xeef2fa, drift: 6 },
-  town3: { roof: 0x5a4a44, light: 0x68564e, dark: 0x3e302c, snow: 0.22, frostTone: 0xe0d2b4, drift: 1 },
+  town3: { roof: 0x5a4a44, light: 0x68564e, dark: 0x3e302c, snow: 0.3, frostTone: 0xe0d2b4, drift: 2, shape: [0.92, 1.34, 0.92] },
 };
 
 /** Log cabin with a shingled, snow-patched roof. kind: 'blue' | 'red' | 'gray' | 'city' */
 export function makeCabin(kind = 'blue', scale = 1) {
   if (!cabinCache[kind]) {
-    const { roof, light, dark, snow, frostTone, drift = 0 } = ROOFS[kind];
+    const { roof, light, dark, snow, frostTone, drift = 0, shape } = ROOFS[kind];
     const rng = mulberry32(kind.length * 7 + 3);
     const parts = [part(box(1.96, 0.16, 1.6), 0x6a6470, [0, 0.08, 0]), part(box(1.62, 0.9, 1.3), 0x4a2c20, [0, 0.55, 0])];
     for (let i = 0; i < 4; i++) {
@@ -430,6 +432,7 @@ export function makeCabin(kind = 'blue', scale = 1) {
     parts.push(part(box(0.56, 0.74, 0.08), 0x4a2e1f, [-0.36, 0.44, 0.75]), part(box(0.5, 0.5, 0.08), 0x4a2e1f, [0.44, 0.6, 0.75]));
     parts.push(part(box(0.3, 0.26, 0.3), 0x8a6a48, [1.08, 0.13, 0.5]), part(box(0.24, 0.2, 0.24), 0x9a7650, [1.06, 0.36, 0.48], [0, 0.4, 0]));
     cabinCache[kind] = merged(parts);
+    if (shape) cabinCache[kind].scale(...shape);
     if (!cabinGlow) {
       cabinGlow = merged([
         part(box(0.4, 0.58, 0.05), 0xffffff, [-0.36, 0.42, 0.79]),
@@ -440,7 +443,13 @@ export function makeCabin(kind = 'blue', scale = 1) {
     }
   }
   const g = new THREE.Group();
-  g.add(mesh(cabinCache[kind]), new THREE.Mesh(cabinGlow, glowMat));
+  let glowGeom = cabinGlow;
+  const shape = ROOFS[kind].shape;
+  if (shape) {
+    if (!cabinGlows[kind]) cabinGlows[kind] = cabinGlow.clone().scale(...shape);
+    glowGeom = cabinGlows[kind];
+  }
+  g.add(mesh(cabinCache[kind]), new THREE.Mesh(glowGeom, glowMat));
   g.scale.setScalar(scale);
   return g;
 }
@@ -449,7 +458,7 @@ export function makeCabin(kind = 'blue', scale = 1) {
 
 /**
  * kind: 'campfire' | 'base' (foundation ring) | 'furnace1' (stone) | 'furnace2' (stone on an iron skirt) |
- *       'furnace3' (iron stove) | 'pad' (burnt-out pit) | 'city' (tall black furnace)
+ *       'furnace3' (iron stove) | 'pad' (burnt-out pit) | 'dome' (boiler in the pit) | 'city' (tall black furnace)
  */
 export function makeHeater(kind) {
   const group = new THREE.Group();
@@ -481,7 +490,7 @@ export function makeHeater(kind) {
     const two = kind === 'furnace2';
     const lift = two ? 0.55 : 0;
     if (two) {
-      smooth.push(part(lathe([[1.5, 0], [1.42, 0.3], [1.1, 0.75], [0.95, 0.95], [0, 0.95]], 12), C.iron, [0, 0, 0]));
+      smooth.push(part(lathe([[1.5, 0], [1.42, 0.3], [1.1, 0.75], [0.95, 0.95], [0, 0.95]], 12), 0x6a5a5c, [0, 0, 0]));
       parts.push(part(torus(1.47, 0.07, 14, 5), C.ironLight, [0, 0.1, 0], [Math.PI / 2, 0, 0]));
       ringOf(6, (a, i) => {
         glow.push(part(box(0.36, 0.3, 0.08), 0xffffff, [Math.sin(a) * 1.25, 0.5, Math.cos(a) * 1.25], [-0.75, a, 0, 'YXZ']));
@@ -493,7 +502,7 @@ export function makeHeater(kind) {
       ringOf(4, (a) => parts.push(part(cone(0.62, 1.0, 3), 0x8c8279, [Math.sin(a + 0.6) * 1.4, 0.2, Math.cos(a + 0.6) * 1.4], [0.95, a + 0.6, 0, 'YXZ'], [1, 1, 0.3])), 0);
       parts.push(part(cyl(0.94, 1.0, 0.3, 12), 0x9a6a45, [0, 0.44, 0]));
     }
-    smooth.push(part(lathe([[0.9, 0.3], [0.86, 0.5], [0.7, 1.5], [0.64, 2.0], [0.7, 2.06], [0.7, 2.2], [0.55, 2.2], [0.55, 1.9]], 14), two ? 0x8d8890 : 0xa9a09e, [0, lift, 0]));
+    smooth.push(part(lathe([[0.9, 0.3], [0.86, 0.5], [0.7, 1.5], [0.64, 2.0], [0.7, 2.06], [0.7, 2.2], [0.55, 2.2], [0.55, 1.9]], 14), two ? 0x9c8f8c : 0xa9a09e, [0, lift, 0]));
     parts.push(part(torus(0.82, 0.055, 14, 5), two ? C.ironLight : 0x8b6a4a, [0, 0.8 + lift, 0], [Math.PI / 2, 0, 0]));
     parts.push(part(torus(0.69, 0.05, 14, 5), two ? C.ironLight : 0x8b6a4a, [0, 1.65 + lift, 0], [Math.PI / 2, 0, 0]));
     ringOf(6, (a) => glow.push(part(box(0.1, 0.74, 0.06), 0xffffff, [Math.sin(a) * 0.765, 1.2 + lift, Math.cos(a) * 0.765], [0.1, a, 0, 'YXZ'])), 0.3);
@@ -522,6 +531,16 @@ export function makeHeater(kind) {
     flameY = 3.15;
     flameSize = 1.2;
     top = 4.3;
+  } else if (kind === 'dome') {
+    // the next furnace's boiler sitting in the pit before the stack goes up
+    parts.push(part(cyl(1.9, 2.05, 0.26, 16), 0x34323c, [0, 0.13, 0]));
+    smooth.push(part(lathe([[1.7, 0.2], [1.66, 0.7], [1.4, 1.25], [0.95, 1.62], [0.5, 1.74], [0, 1.76]], 16), 0x1b1c23, [0, 0, 0]));
+    parts.push(part(torus(1.69, 0.09, 18, 5), 0x4a4d5a, [0, 0.42, 0], [Math.PI / 2, 0, 0]));
+    parts.push(part(torus(1.02, 0.07, 16, 5), 0x3a3d49, [0, 1.56, 0], [Math.PI / 2, 0, 0]));
+    parts.push(part(cyl(0.34, 0.4, 0.5, 8), 0x2a2c35, [0, 1.95, 0]));
+    ringOf(6, (a) => parts.push(part(box(0.3, 0.3, 0.42), 0x2b2d37, [Math.sin(a) * 1.9, 0.38, Math.cos(a) * 1.9], [0, a, 0])));
+    ringOf(3, (a) => glow.push(part(box(0.5, 0.3, 0.08), 0xffffff, [Math.sin(a) * 1.6, 0.86, Math.cos(a) * 1.6], [-0.32, a, 0, 'YXZ'])), 0.5);
+    top = 2.6;
   } else if (kind === 'pad') {
     parts.push(part(cyl(1.8, 1.95, 0.24, 16), 0x3d3a44, [0, 0.12, 0]));
     parts.push(part(torus(1.45, 0.14, 18, 6), 0x2b2a32, [0, 0.26, 0], [Math.PI / 2, 0, 0]));
@@ -593,6 +612,7 @@ export function makeFence(style, R, gaps = [], rng = Math.random) {
   const smoothParts = [];
   const dark = style === 'wood';
   const town = style === 'town';
+  const tk = town ? 1.5 : 1;
   const vertex = (i) => {
     const a = (i / sides) * Math.PI * 2;
     return [Math.sin(a) * R, Math.cos(a) * R];
@@ -611,28 +631,28 @@ export function makeFence(style, R, gaps = [], rng = Math.random) {
 
     if (style === 'stone' || town) {
       if (!open) {
-        parts.push(part(box(0.9, 0.5, len), town ? 0x37344f : 0x4f5466, [mx, 0.25, mz], [0, yaw, 0]));
-        parts.push(part(box(0.8, 0.75, len), town ? 0x423e5c : C.stoneDark, [mx, 0.82, mz], [0, yaw, 0]));
-        parts.push(part(box(0.12, 0.62, len * 0.97), town ? 0x474364 : 0x3d70e2, [mx + nx * 0.42, 0.62, mz + nz * 0.42], [0, yaw, 0]));
-        parts.push(part(box(0.12, 0.2, len * 0.97), town ? 0x666183 : C.blueLight, [mx + nx * 0.44, 1.0, mz + nz * 0.44], [0, yaw, 0]));
-        parts.push(part(box(0.95, 0.14, len), town ? 0x595475 : C.stone, [mx, 1.26, mz], [0, yaw, 0]));
+        parts.push(part(box(0.9 * tk, 0.5 * tk, len), town ? 0x3a3348 : 0x4f5466, [mx, 0.25 * tk, mz], [0, yaw, 0]));
+        parts.push(part(box(0.8 * tk, 0.75 * tk, len), town ? 0x453d55 : C.stoneDark, [mx, 0.82 * tk, mz], [0, yaw, 0]));
+        parts.push(part(box(0.12, 0.62 * tk, len * 0.97), town ? 0x4b435c : 0x3d70e2, [mx + nx * 0.42 * tk, 0.62 * tk, mz + nz * 0.42 * tk], [0, yaw, 0]));
+        parts.push(part(box(0.12, 0.2 * tk, len * 0.97), town ? 0x6a6280 : C.blueLight, [mx + nx * 0.44 * tk, 1.0 * tk, mz + nz * 0.44 * tk], [0, yaw, 0]));
+        parts.push(part(box(0.95 * tk, 0.14 * tk, len), town ? 0x5c5570 : C.stone, [mx, 1.26 * tk, mz], [0, yaw, 0]));
         const n = Math.max(2, Math.round(len / 1.1));
         for (let k = 0; k < n; k++) {
           const f = (k + 0.5) / n;
-          parts.push(part(box(0.26, 0.2, 0.5), 0xa3a9b8, [x0 + (x1 - x0) * f + nx * 0.3, 1.42, z0 + (z1 - z0) * f + nz * 0.3], [0, yaw, 0]));
+          parts.push(part(box(0.26 * tk, 0.2 * tk, 0.5), town ? 0xc9cfdc : 0xa3a9b8, [x0 + (x1 - x0) * f + nx * 0.3 * tk, 1.42 * tk, z0 + (z1 - z0) * f + nz * 0.3 * tk], [0, yaw, 0]));
         }
       }
-      parts.push(part(box(1.05, 0.4, 1.05), town ? 0x46425b : C.blueDark, [x0, 0.2, z0], [0, yaw, 0]));
-      parts.push(part(box(0.92, 1.8, 0.92), town ? 0x5f5a78 : C.blue, [x0, 1.1, z0], [0, yaw, 0]));
-      parts.push(part(box(1.1, 0.22, 1.1), town ? 0x666183 : C.blueLight, [x0, 2.05, z0], [0, yaw, 0]));
+      parts.push(part(box(1.05 * tk, 0.4 * tk, 1.05 * tk), town ? 0x48405a : C.blueDark, [x0, 0.2 * tk, z0], [0, yaw, 0]));
+      parts.push(part(box(0.92 * tk, 1.8 * tk, 0.92 * tk), town ? 0x625a78 : C.blue, [x0, 1.1 * tk, z0], [0, yaw, 0]));
+      parts.push(part(box(1.1 * tk, 0.22 * tk, 1.1 * tk), town ? 0x6a6280 : C.blueLight, [x0, 2.05 * tk, z0], [0, yaw, 0]));
       for (const [cx, cz] of [
         [-1, -1],
         [1, -1],
         [-1, 1],
         [1, 1],
       ])
-        parts.push(part(box(0.3, 0.3, 0.3), town ? 0x5f5a78 : C.blue, [x0 + (cx * Math.cos(yaw) + cz * Math.sin(yaw)) * 0.4, 2.3, z0 + (-cx * Math.sin(yaw) + cz * Math.cos(yaw)) * 0.4], [0, yaw, 0]));
-      parts.push(part(box(0.5, 0.08, 0.5), C.snow, [x0, 2.2, z0], [0, yaw, 0]));
+        parts.push(part(box(0.3 * tk, 0.3 * tk, 0.3 * tk), town ? 0x625a78 : C.blue, [x0 + (cx * Math.cos(yaw) + cz * Math.sin(yaw)) * 0.4 * tk, 2.3 * tk, z0 + (-cx * Math.sin(yaw) + cz * Math.cos(yaw)) * 0.4 * tk], [0, yaw, 0]));
+      parts.push(part(box(0.5 * tk, 0.08, 0.5 * tk), C.snow, [x0, 2.2 * tk, z0], [0, yaw, 0]));
       continue;
     }
 

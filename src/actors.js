@@ -30,6 +30,11 @@ function styleMaterial(name, part = 'coat') {
   return styleMats[key];
 }
 
+/** Warm rim light on every settler of the given styles (0 = off). */
+export function setStyleGlow(names, level) {
+  for (const key in styleMats) if (names.includes(key.split(':')[0])) styleMats[key].emissive.setRGB(0.5 * level, 0.33 * level, 0.08 * level);
+}
+
 let axeGeom;
 let gunGeom;
 const furGeoms = {};

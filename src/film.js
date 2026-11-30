@@ -33,7 +33,7 @@ void main() {
 // final pass: glow, then a per-shot grade applied to display-referred colour (lift + gain * c^gamma, saturation)
 const GRADE_FRAG = `
 uniform sampler2D tScene; uniform sampler2D tGlow; uniform float uGlow;
-uniform vec3 uLift; uniform vec3 uGamma; uniform vec3 uGain; uniform float uSat;
+uniform vec3 uLift; uniform vec3 uGamma; uniform vec3 uGain; uniform float uSat; uniform float uVig;
 varying vec2 vUv;
 void main() {
   vec3 c = texture2D(tScene, vUv).rgb + texture2D(tGlow, vUv).rgb * uGlow;
@@ -42,6 +42,8 @@ void main() {
   c = uLift + uGain * pow(c, uGamma);
   float l = dot(c, vec3(0.299, 0.587, 0.114));
   c = mix(vec3(l), c, uSat);
+  vec2 q = (vUv - 0.5) * vec2(1.0, 1.1);
+  c *= 1.0 - uVig * smoothstep(0.28, 0.78, length(q));
   gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
 }`;
 function auraTexture() {
@@ -175,7 +177,7 @@ export class Film {
     this.scene.add(this.auraWall);
     this.dynamic.push(this.auraWall);
     this.stars = [];
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 28; i++) {
       const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.starTex, color: 0xffc070, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
       s.visible = false;
       s.renderOrder = 20;
@@ -320,11 +322,11 @@ export class Film {
    */
   mist(x, z, k, radius, veil = 0.45, ring = 1) {
     if (k <= 0 || k >= 1) return;
-    const env = Math.min(1, k * 7) * (1 - Math.max(0, (k - 0.45) / 0.55) ** 1.4);
+    const env = Math.min(1, k * 6) * (1 - Math.max(0, (k - 0.3) / 0.7) ** 1.15);
     this.mistRing.visible = true;
     this.mistRing.position.set(x, 0.5, z);
-    this.mistRing.scale.setScalar(radius * (1.0 + 0.2 * k));
-    this.mistRing.material.opacity = 0.95 * env * ring;
+    this.mistRing.scale.setScalar(radius * (0.97 + 0.08 * k));
+    this.mistRing.material.opacity = 0.42 * env * ring;
     this.veilDisc.visible = true;
     this.veilDisc.position.set(x, 0.6, z);
     this.veilDisc.scale.setScalar(radius * (1.12 + 0.12 * k));
@@ -339,7 +341,7 @@ export class Film {
       sp.scale.setScalar(size * (0.8 + 0.35 * ((i * 7) % 5) / 4) * (0.75 + 0.5 * k));
     });
     this.aura(x, z, radius, 1.4 + radius * 0.14, 0.5 * env, 0xb4d6ff);
-    const n = Math.round(clamp(radius * 4, 16, 60) * clock.dt * 11 * (1 - k * 0.7));
+    const n = k > 0.55 ? 0 : Math.round(clamp(radius * 4, 16, 60) * clock.dt * 6 * (1 - k));
     for (let i = 0; i < n; i++) {
       const a = this.rng() * Math.PI * 2;
       const r = radius * (0.95 + this.rng() * 0.14);
@@ -348,7 +350,7 @@ export class Film {
       if (this.rng() < 0.2) {
         this.spawn({ x: px, y: 0.4, z: pz, vx: Math.sin(a) * 0.8, vy: 0.7 + this.rng(), vz: Math.cos(a) * 0.8, size: radius * 0.09 + 0.5 + this.rng() * 0.6, opacity: 0.7, life: 0.7 + this.rng() * 0.5, grow: 1.4 });
       } else {
-        this.spawn({ x: px, y: 0.8 + this.rng() * 1.4, z: pz, vy: 3 + this.rng() * 4 + radius * 0.15, size: 0.17 + radius * 0.018, stretch: 9 + this.rng() * 10, opacity: 1, life: 0.35 + this.rng() * 0.35, grow: 0 });
+        this.spawn({ x: px, y: 0.8 + this.rng() * 1.4, z: pz, vy: 3 + this.rng() * 4 + radius * 0.15, size: 0.17 + radius * 0.018, stretch: 6 + this.rng() * 6, opacity: 0.6, life: 0.2 + this.rng() * 0.2, grow: 0 });
       }
     }
   }
@@ -460,6 +462,7 @@ export class Film {
     this.haze = 1;
     this.hazeTone = null;
     this.starCount = 0;
+    this.vignette = 0;
     frost.value = 0;
     frostBase.value = 0.3;
     frostIce.value = 0.85;
@@ -547,6 +550,7 @@ export class Film {
       uGamma: { value: new THREE.Vector3(1, 1, 1) },
       uGain: { value: new THREE.Vector3(1, 1, 1) },
       uSat: { value: 1 },
+      uVig: { value: 0 },
     });
     this.postQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.brightMat);
     this.postQuad.frustumCulled = false;
@@ -591,6 +595,7 @@ export class Film {
     u.uGamma.value.fromArray(g.gamma);
     u.uGain.value.fromArray(g.gain);
     u.uSat.value = g.sat;
+    u.uVig.value = this.vignette;
     pass(this.gradeMat, this.sceneRT, null);
   }
 
