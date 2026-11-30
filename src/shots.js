@@ -689,7 +689,7 @@ export function buildShots(f) {
     fireA(T, 'furnace2', 60);
     ignite(T, 14.02, 0, w.hA.furnace2.flameY + 0.4, 0, 6);
     f.glow(0, 0, 8.2, 0.32 + 0.22 * (1 - seg(T, 14.0, 14.6)));
-    f.mist(0, 0, seg(T, 14.22, 14.72), 7.2, 0.45);
+    f.mist(0, 0, seg(T, 14.22, 14.82), 7.2, 0.45);
     if (T > 14.95 && T < 15.5) bubble(0, 0, w.hA.furnace2.top);
     [hero, ...blues.slice(0, 4)].forEach((s, i) => {
       A(s, T, [[14.0, -3.0 - i * 0.5, 0.9 + (i % 2) * 0.7], [15.1, -3.0 - i * 0.5, 0.9 + (i % 2) * 0.7], [15.45, -7.4 + i * 0.4, -1.6 + (i % 2) * 0.5], [15.8, -10.8 - i * 0.7, -1.4 + (i % 2) * 0.6]], dt);
