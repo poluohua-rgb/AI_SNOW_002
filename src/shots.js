@@ -184,11 +184,11 @@ export function buildWorld(f) {
   w.b1 = stage(0, 0, 5, 'blue', [6], [], -0.38);
   w.b2 = stage(0, 0, 6.2, 'blue', [6], [[0.5, 2.9, 'blue', 1, 0], [4.2, 0.6, 'blue', 1, -0.5]]);
   w.b3 = stage(0, 0, 7.2, 'blue', [8], [[-3.3, -0.7, 'blue', 1, 0.5], [3.1, -0.8, 'blue', 1, -0.4], [-1.0, 3.2, 'blue', 1, 0.1], [3.9, 2.9, 'blue', 1, -0.3]]);
-  w.b4 = stage(0, 0, 8, 'stone', [7], [[-1.9, -3.2, 'blue', 1.1, 0.5], [-3.9, 2.4, 'blue', 1.1, 0.3], [1.0, 5.0, 'blue', 1.1, -0.1], [3.6, 0.3, 'blue', 1.1, -0.5], [2.6, -4.2, 'blue', 1.1, -0.3]]);
+  w.b4 = stage(0, 0, 8, 'stone', [7], [[-1.9, -3.2, 'blue', 0.92, 0.5], [-3.9, 2.4, 'blue', 0.92, 0.3], [1.0, 5.0, 'blue', 0.92, -0.1], [3.6, 0.3, 'blue', 0.92, -0.5], [2.6, -4.2, 'blue', 0.92, -0.3]]);
   w.b5 = stage(0, 0, 11.8, 'stone', [], [...ringCabins(10, 8.6, 'blue', 0.93), ...ringCabins(6, 4.8, 'blue', 0.93)]);
   w.gate = W.makeGatehouse();
   w.gate.position.set(-5.5, 0, -5.5);
-  w.gate.scale.setScalar(1.4);
+  w.gate.scale.setScalar(1.2);
   w.gate.rotation.y = Math.PI / 4;
   w.b4.group.add(w.gate);
   w.red = stage(RX, RZ, 5.5, 'red', [6, 1], [[3.3, -2.7, 'city', 1.35, 0.1]], turn);
@@ -201,7 +201,7 @@ export function buildWorld(f) {
       st.group.add(p);
     }
   }
-  w.hA = { campfire: heater('campfire', 0, 0.2), base: heater('base', 0, 0), furnace1: heater('furnace1', 0, 0, 1.45), furnace2: heater('furnace2', 0, 0, 1.25), furnace3: heater('furnace3', 0, 0, 1.3), pad: heater('pad', 0, 0), dome: heater('dome', 0, 0), big: heater('city', 0, 0) };
+  w.hA = { campfire: heater('campfire', 0, 0.2), base: heater('base', 0, 0), ring: heater('ring', 0, 0, 1.15), rust: heater('rust', 0, 0, 1.0), furnace1: heater('furnace1', 0, 0, 1.45), furnace2: heater('furnace2', 0, 0, 1.25), furnace3: heater('furnace3', 0, 0, 1.1), pad: heater('pad', 0, 0), dome: heater('dome', 0, 0), big: heater('city', 0, 0) };
   w.hR = heater('campfire', RX + 0.2, RZ + 1.0);
   w.pineA = prop(W.makePine(0, 0.85), 3.4, -3.0);
   w.pileA = prop(W.makeLogPile(10, 1.4, rng), 3.3, -2.9);
@@ -793,18 +793,19 @@ export function buildShots(f) {
   // 8. the haul fuels the furnace
   shot(23.57, (T, dt) => {
     // picks the swing up from the other side of the cut and rides it into the home camp
-    camLin(T, [[21.5, -10.6, -7.6, 33, 46, 30], [21.57, -9.3, -7.1, 33, 46, 30], [21.645, -7.5, -6.65, 33, 46, 30], [21.72, -5.8, -6.0, 33, 46, 30], [21.79, -4.0, -5.2, 33, 46, 30], [21.86, -3.0, -3.8, 33, 46, 30], [21.935, -2.1, -2.4, 33, 46, 30], [22.05, -0.9, -1.0, 32, 46, 30], [22.18, 0, -0.3, 30, 46, 30], [23.4, 0, -0.3, 30, 46, 30], [23.57, 0.4, -0.1, 40, 46, 30]]);
+    camLin(T, [[21.5, -10.6, -7.6, 33, 46, 30], [21.57, -9.3, -7.1, 33, 46, 30], [21.645, -7.5, -6.65, 32, 46, 30], [21.72, -5.8, -6.0, 30.5, 46, 30], [21.79, -4.0, -5.2, 29.5, 46, 30], [21.86, -3.0, -3.8, 29, 46, 30], [21.935, -2.1, -2.4, 29, 46, 30], [22.05, -0.9, -1.0, 30.5, 46, 30], [22.18, 0, -0.9, 33.5, 46, 30], [22.4, 0, -1.3, 35.5, 46, 30], [23.4, 0, -1.3, 35.5, 46, 30], [23.57, 0.4, -0.4, 44, 46, 30]]);
     f.show(w.b3.group);
     w.b3.fence.scale.y = 1;
     // once the haul is in, the furnace comes down to its foundation ring and the next one starts to rise
     if (T < 22.93) fireA(T, 'furnace2', 60);
-    else if (T < 23.33) {
-      f.show(w.hA.base.group);
-      w.hA.base.group.scale.set(1.35, 0.3 + 0.9 * sm(seg(T, 23.1, 23.3)), 1.35);
+    else if (T < 23.22) {
+      f.show(w.hA.ring.group);
+      w.hA.ring.group.scale.set(1.15, 1.15 * (0.3 + 0.7 * sm(seg(T, 23.0, 23.15))), 1.15);
       if (T < 23.1) f.ember(0, 0, 3.2, 0.6 * (1 - seg(T, 22.93, 23.1)));
     } else {
-      fireA(T, 'furnace3', 0, 0);
-      w.hA.furnace3.group.scale.setScalar(1.3 * (0.45 + 0.55 * easeOut(seg(T, 23.33, 23.55))));
+      // the stove's riveted shell swells up out of the footing; the finished stove takes over on the cut
+      f.show(w.hA.rust.group);
+      w.hA.rust.group.scale.setScalar(0.5 + 0.55 * easeOutBack(seg(T, 23.22, 23.42)));
     }
     f.glow(0, 0, 8.2, 0.32);
     const haul = [
@@ -828,20 +829,20 @@ export function buildShots(f) {
     const out = T >= 27.35;
     if (wide) camK(T, [[23.57, 0.6, 0.1, 50, 47], [23.85, 1.2, 0.3, 74, 47], [24.4, 1.2, 0.3, 74, 47]]);
     else camK(T, [[24.31, -2.2, -3.6, 48, 46], [25.4, -3.6, -5.0, 40, 46], [27.3, -3.6, -5.0, 40, 46], [27.45, 0, -1.5, 84, 48], [CUT, 0, -1.5, 84, 48]]);
-    w.hA.furnace3.group.scale.setScalar(1.3);
+    w.hA.furnace3.group.scale.setScalar(1.1);
     w.hA.base.group.scale.setScalar(1);
     if (T < 23.8) {
       f.show(w.b3.group);
       fireA(T, 'furnace3', 70);
-      f.ember(0, 0, 8.6, 0.6);
+      f.ember(0, 0, 11.5, 0.62, 0xb07a74);
     } else if (!out) {
       rise(w.b4, seg(T, 23.8, 24.2));
       ice(T, 24.0, 24.4);
-      if (T < 27.0) fireA(T, 'furnace3', 70);
+      if (T < 27.0) fireA(T, 'furnace3', 45);
       else if (T < 27.14) fireA(T, 'pad', 20, 0.6, true);
       else fireA(T, 'dome', 14, 0.7, true);
       ignite(T, 23.62, 0, w.hA.furnace3.flameY + 0.4, 0, 7);
-      f.ember(0, 0, 8.6, 0.6 * (1 - seg(T, 23.8, 24.3)));
+      f.ember(0, 0, 11.5, 0.62 * (1 - seg(T, 23.8, 24.3)), 0xb07a74);
     } else {
       if (T < 27.45) {
         f.show(w.b4.group);

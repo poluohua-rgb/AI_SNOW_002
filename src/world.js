@@ -522,6 +522,13 @@ export function makeHeater(kind) {
     flameSize = 0.85;
     flameY = 0.12;
     top = 1.3;
+  } else if (kind === 'ring') {
+    // stone footing of the iron stove, laid before the stove itself
+    parts.push(part(cyl(1.42, 1.52, 0.5, 16), 0x7d737b, [0, 0.25, 0]));
+    parts.push(part(torus(1.26, 0.16, 18, 6), 0x90858c, [0, 0.52, 0], [Math.PI / 2, 0, 0]));
+    parts.push(part(cyl(1.08, 1.08, 0.06, 16), 0x34303a, [0, 0.5, 0]));
+    ringOf(8, (a) => parts.push(part(box(0.3, 0.2, 0.34), 0x6c636c, [Math.sin(a) * 1.5, 0.12, Math.cos(a) * 1.5], [0, a, 0])));
+    top = 0.9;
   } else if (kind === 'base') {
     parts.push(part(cyl(1.3, 1.42, 0.22, 16), 0x4f4244, [0, 0.11, 0]));
     parts.push(part(torus(1.05, 0.13, 18, 6), 0x7a5a48, [0, 0.62, 0], [Math.PI / 2, 0, 0]));
@@ -533,7 +540,7 @@ export function makeHeater(kind) {
     const two = kind === 'furnace2';
     const lift = two ? 0.55 : 0;
     if (two) {
-      smooth.push(part(lathe([[1.5, 0], [1.42, 0.3], [1.1, 0.75], [0.95, 0.95], [0, 0.95]], 12), 0x6a5a5c, [0, 0, 0]));
+      smooth.push(part(lathe([[1.5, 0], [1.42, 0.3], [1.1, 0.75], [0.95, 0.95], [0, 0.95]], 12), 0x4c4146, [0, 0, 0]));
       parts.push(part(torus(1.47, 0.07, 14, 5), C.ironLight, [0, 0.1, 0], [Math.PI / 2, 0, 0]));
       ringOf(6, (a, i) => {
         glow.push(part(box(0.36, 0.3, 0.08), 0xffffff, [Math.sin(a) * 1.25, 0.5, Math.cos(a) * 1.25], [-0.75, a, 0, 'YXZ']));
@@ -545,7 +552,7 @@ export function makeHeater(kind) {
       ringOf(4, (a) => parts.push(part(cone(0.62, 1.0, 3), 0x8c8279, [Math.sin(a + 0.6) * 1.4, 0.2, Math.cos(a + 0.6) * 1.4], [0.95, a + 0.6, 0, 'YXZ'], [1, 1, 0.3])), 0);
       parts.push(part(cyl(0.94, 1.0, 0.3, 12), 0x9a6a45, [0, 0.44, 0]));
     }
-    smooth.push(part(lathe([[0.9, 0.3], [0.86, 0.5], [0.7, 1.5], [0.64, 2.0], [0.7, 2.06], [0.7, 2.2], [0.55, 2.2], [0.55, 1.9]], 14), two ? 0x9c8f8c : 0xa9a09e, [0, lift, 0]));
+    smooth.push(part(lathe([[0.9, 0.3], [0.86, 0.5], [0.7, 1.5], [0.64, 2.0], [0.7, 2.06], [0.7, 2.2], [0.55, 2.2], [0.55, 1.9]], 14), two ? 0x5f5558 : 0xa9a09e, [0, lift, 0]));
     parts.push(part(torus(0.82, 0.055, 14, 5), two ? C.ironLight : 0x8b6a4a, [0, 0.8 + lift, 0], [Math.PI / 2, 0, 0]));
     parts.push(part(torus(0.69, 0.05, 14, 5), two ? C.ironLight : 0x8b6a4a, [0, 1.65 + lift, 0], [Math.PI / 2, 0, 0]));
     ringOf(6, (a) => glow.push(part(box(0.1, 0.74, 0.06), 0xffffff, [Math.sin(a) * 0.765, 1.2 + lift, Math.cos(a) * 0.765], [0.1, a, 0, 'YXZ'])), 0.3);
@@ -574,15 +581,17 @@ export function makeHeater(kind) {
     flameY = 3.15;
     flameSize = 1.2;
     top = 4.3;
-  } else if (kind === 'dome') {
-    // the next furnace's boiler sitting in the pit before the stack goes up
-    parts.push(part(cyl(1.9, 2.05, 0.26, 16), 0x34323c, [0, 0.13, 0]));
-    smooth.push(part(lathe([[1.7, 0.2], [1.66, 0.7], [1.4, 1.25], [0.95, 1.62], [0.5, 1.74], [0, 1.76]], 16), 0x1b1c23, [0, 0, 0]));
-    parts.push(part(torus(1.69, 0.09, 18, 5), 0x4a4d5a, [0, 0.42, 0], [Math.PI / 2, 0, 0]));
-    parts.push(part(torus(1.02, 0.07, 16, 5), 0x3a3d49, [0, 1.56, 0], [Math.PI / 2, 0, 0]));
-    parts.push(part(cyl(0.34, 0.4, 0.5, 8), 0x2a2c35, [0, 1.95, 0]));
-    ringOf(6, (a) => parts.push(part(box(0.3, 0.3, 0.42), 0x2b2d37, [Math.sin(a) * 1.9, 0.38, Math.cos(a) * 1.9], [0, a, 0])));
-    ringOf(3, (a) => glow.push(part(box(0.5, 0.3, 0.08), 0xffffff, [Math.sin(a) * 1.6, 0.86, Math.cos(a) * 1.6], [-0.32, a, 0, 'YXZ'])), 0.5);
+  } else if (kind === 'dome' || kind === 'rust') {
+    // the next furnace's boiler sitting in the pit before the stack goes up; 'rust' is the iron stove's riveted shell
+    const rust = kind === 'rust';
+    parts.push(part(cyl(1.9, 2.05, 0.26, 16), rust ? 0x5c4a48 : 0x34323c, [0, 0.13, 0]));
+    smooth.push(part(lathe([[1.7, 0.2], [1.66, 0.7], [1.4, 1.25], [0.95, 1.62], [0.5, 1.74], [0, 1.76]], 16), rust ? 0x8a5f4c : 0x1b1c23, [0, 0, 0]));
+    parts.push(part(torus(1.69, 0.09, 18, 5), rust ? 0x6c5650 : 0x4a4d5a, [0, 0.42, 0], [Math.PI / 2, 0, 0]));
+    parts.push(part(torus(1.02, 0.07, 16, 5), rust ? 0x5e4a46 : 0x3a3d49, [0, 1.56, 0], [Math.PI / 2, 0, 0]));
+    parts.push(part(cyl(0.34, 0.4, 0.5, 8), rust ? 0x4a3b3a : 0x2a2c35, [0, 1.95, 0]));
+    ringOf(6, (a) => parts.push(part(box(0.3, 0.3, 0.42), rust ? 0x4f403e : 0x2b2d37, [Math.sin(a) * 1.9, 0.38, Math.cos(a) * 1.9], [0, a, 0])));
+    if (rust) ringOf(8, (a) => parts.push(part(box(0.07, 1.0, 0.07), 0x5e4a46, [Math.sin(a) * 1.58, 0.75, Math.cos(a) * 1.58], [0.22, a, 0, 'YXZ'])));
+    else ringOf(3, (a) => glow.push(part(box(0.5, 0.3, 0.08), 0xffffff, [Math.sin(a) * 1.6, 0.86, Math.cos(a) * 1.6], [-0.32, a, 0, 'YXZ'])), 0.5);
     top = 2.6;
   } else if (kind === 'pad') {
     parts.push(part(cyl(1.8, 1.95, 0.24, 16), 0x3d3a44, [0, 0.12, 0]));
@@ -674,15 +683,15 @@ export function makeFence(style, R, gaps = [], rng = Math.random) {
 
     if (style === 'stone' || town) {
       if (!open) {
-        parts.push(part(box(0.9 * tk, 0.5 * tk, len), town ? 0x383a56 : 0x4f5466, [mx, 0.25 * tk, mz], [0, yaw, 0]));
-        parts.push(part(box(0.8 * tk, 0.75 * tk, len), town ? 0x434565 : C.stoneDark, [mx, 0.82 * tk, mz], [0, yaw, 0]));
+        parts.push(part(box(0.9 * tk, 0.5 * tk, len), town ? 0x383a56 : 0x434860, [mx, 0.25 * tk, mz], [0, yaw, 0]));
+        parts.push(part(box(0.8 * tk, 0.75 * tk, len), town ? 0x434565 : 0x434960, [mx, 0.82 * tk, mz], [0, yaw, 0]));
         parts.push(part(box(0.12, 0.62 * tk, len * 0.97), town ? 0x484b6c : 0x3d70e2, [mx + nx * 0.42 * tk, 0.62 * tk, mz + nz * 0.42 * tk], [0, yaw, 0]));
         parts.push(part(box(0.12, 0.2 * tk, len * 0.97), town ? 0x62668a : C.blueLight, [mx + nx * 0.44 * tk, 1.0 * tk, mz + nz * 0.44 * tk], [0, yaw, 0]));
-        parts.push(part(box(0.95 * tk, 0.14 * tk, len), town ? 0x565a7c : C.stone, [mx, 1.26 * tk, mz], [0, yaw, 0]));
+        parts.push(part(box(0.95 * tk, 0.14 * tk, len), town ? 0x565a7c : 0x5a617c, [mx, 1.26 * tk, mz], [0, yaw, 0]));
         const n = Math.max(2, Math.round(len / 1.1));
         for (let k = 0; k < n; k++) {
           const f = (k + 0.5) / n;
-          parts.push(part(box(0.26 * tk, 0.2 * tk, 0.5), town ? 0x8d92ab : 0xa3a9b8, [x0 + (x1 - x0) * f + nx * 0.3 * tk, 1.42 * tk, z0 + (z1 - z0) * f + nz * 0.3 * tk], [0, yaw, 0]));
+          parts.push(part(box(0.26 * tk, 0.2 * tk, 0.5), town ? 0x8d92ab : 0x7d849c, [x0 + (x1 - x0) * f + nx * 0.3 * tk, 1.42 * tk, z0 + (z1 - z0) * f + nz * 0.3 * tk], [0, yaw, 0]));
         }
       }
       parts.push(part(box(1.05 * tk, 0.4 * tk, 1.05 * tk), town ? 0x414364 : C.blueDark, [x0, 0.2 * tk, z0], [0, yaw, 0]));
@@ -762,15 +771,15 @@ export function makeFence(style, R, gaps = [], rng = Math.random) {
 export function makeGatehouse() {
   const parts = [
     part(box(5.0, 0.4, 1.9), 0x5a5f70, [0, 0.2, 0]),
-    part(box(4.7, 1.6, 1.6), C.cream, [0, 1.1, 0]),
+    part(box(4.7, 1.6, 1.6), 0x77717c, [0, 1.1, 0]),
     part(box(4.9, 0.22, 1.8), C.stoneDark, [0, 2.0, 0]),
     part(box(1.2, 1.3, 1.7), 0x2b2e38, [0, 0.75, 0]),
     part(box(1.5, 0.2, 1.75), C.stone, [0, 1.5, 0]),
   ];
   for (let i = 0; i < 7; i++) parts.push(part(box(0.42, 0.34, 0.42), i % 2 ? C.stone : C.stoneDark, [-2.1 + i * 0.7, 2.28, -0.62]));
-  for (const x of [-1.2, 1.2]) parts.push(part(box(0.5, 1.7, 1.7), C.creamShade, [x, 1.05, 0]));
+  for (const x of [-1.2, 1.2]) parts.push(part(box(0.5, 1.7, 1.7), 0x625d69, [x, 1.05, 0]));
   for (const x of [-2.25, 2.25]) {
-    parts.push(part(cyl(0.72, 0.78, 2.3, 8), C.cream, [x, 1.15, 0]));
+    parts.push(part(cyl(0.72, 0.78, 2.3, 8), 0x6d6874, [x, 1.15, 0]));
     parts.push(part(cyl(0.86, 0.82, 0.24, 8), C.stoneDark, [x, 2.4, 0]));
     parts.push(part(cyl(0.5, 0.6, 0.5, 8), C.ironLight, [x, 2.77, 0]));
     parts.push(part(cone(0.58, 0.55, 8), C.iron, [x, 3.28, 0]));
