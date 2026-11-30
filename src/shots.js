@@ -483,7 +483,7 @@ export function buildShots(f) {
       emoji(rival, '😛');
     }
     A(hero, T, [[0, RX - 1.3, RZ - 4.5], [1.0, RX - 1.3, RZ - 4.5], [1.3, RX - 0.9, RZ - 4.7], [1.5, RX - 0.9, RZ - 4.7], [2.0, RX + 0.6, RZ - 7.8], [2.6, RX + 0.8, RZ - 8.0]], dt);
-    if (T < 1.0) hero.yaw = Math.PI;
+    if (T < 1.0) hero.yaw = 0.55;
     if (T > 1.5) {
       hero.lift = Math.sin(Math.PI * seg(T, 1.5, 2.0)) * 1.7;
       emoji(hero, T < 2.1 ? '😵' : '😟', 1.9 + hero.lift);

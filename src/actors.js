@@ -8,7 +8,7 @@ import { assets, teamTexture } from './assets.js';
 export const STYLES = {
   blue: { coat: [0x123a7a, 0x3a8ff0], fur: 0xf4f6fa, leather: 0x3f63b4 },
   red: { coat: [0x6e1016, 0xd8424a], fur: 0xb8343c, leather: 0x8a2a2e },
-  tan: { coat: [0x5a3a22, 0xc08a4c], fur: 0xf3efe6, leather: null },
+  tan: { coat: [0x5a3a22, 0xc08a4c], fur: 0xf3efe6, leather: null, hood: [0xb9b3a8, 0xfbf7ee] },
   teal: { coat: [0x0f4a55, 0x34b0c0], fur: 0xf3efe6, leather: null },
   olive: { coat: [0x3d4020, 0x969a52], fur: 0xf3efe6, leather: null },
   rose: { coat: [0x6a2422, 0xd66a62], fur: 0xf3efe6, leather: null },
@@ -17,12 +17,17 @@ export const STYLES = {
 // The rigged figure stands 1.25 units tall before the group scale, like the puppet it replaced.
 const MODEL_H = 1.25;
 const styleMats = {};
-function styleMaterial(name) {
-  if (!styleMats[name]) {
-    const s = STYLES[name];
-    styleMats[name] = new THREE.MeshLambertMaterial({ map: teamTexture(name, s.coat[0], s.coat[1], s.leather) });
+const PANTS = [0x2b1d15, 0x74523a];
+/** Materials per body part: coat on torso and arms, pale fur hood, dark trousers (the red rival stays red all over). */
+function styleMaterial(name, part = 'coat') {
+  const s = STYLES[name];
+  if (name === 'red' || (part === 'hood' && !s.hood)) part = 'coat';
+  const key = `${name}:${part}`;
+  if (!styleMats[key]) {
+    const range = part === 'hood' ? s.hood : part === 'legs' ? PANTS : s.coat;
+    styleMats[key] = new THREE.MeshLambertMaterial({ map: teamTexture(key, range[0], range[1], s.leather) });
   }
-  return styleMats[name];
+  return styleMats[key];
 }
 
 let axeGeom;
@@ -64,17 +69,16 @@ export class Settler {
     this.spin = 0;
 
     this.group = new THREE.Group();
-    this.group.scale.setScalar(1.35);
+    this.group.scale.setScalar(1.45);
     this.inner = new THREE.Group();
     this.group.add(this.inner);
     this.model = cloneSkinned(src.scene);
     this.model.scale.setScalar(MODEL_H / (src.height - 0.16));
     this.inner.add(this.model);
-    const material = styleMaterial(styleName);
     const bones = {};
     this.model.traverse((o) => {
       if (o.isMesh) {
-        o.material = material;
+        o.material = styleMaterial(styleName, /Head/.test(o.name) ? 'hood' : /Leg/.test(o.name) ? 'legs' : 'coat');
         o.castShadow = true;
         o.frustumCulled = false;
         if (/Cape/.test(o.name)) o.visible = false;
@@ -108,6 +112,7 @@ export class Settler {
     bones.handslotr.add(this.gun);
     this.stack = makePlankStack();
     this.stack.position.set(0, 0.5, -0.36);
+    this.stack.scale.set(1.15, 1.4, 1.15);
     this.stack.visible = false;
     this.inner.add(this.stack);
 
