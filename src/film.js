@@ -101,8 +101,8 @@ export class Film {
     this.sun.shadow.normalBias = 0.06;
     this.sun.shadow.radius = 4;
     this.sun.shadow.intensity = 1;
-    this.fire = new THREE.PointLight(0xff9a4d, 0, 0, 2);
-    this.fire2 = new THREE.PointLight(0xffa860, 0, 0, 2);
+    this.fire = new THREE.PointLight(0xff9a4d, 0, 12, 2);
+    this.fire2 = new THREE.PointLight(0xffa860, 0, 12, 2);
     this.scene.add(this.hemi, this.sun, this.sun.target, this.fire, this.fire2);
 
     const snowMap = snowTexture();
@@ -251,7 +251,7 @@ export class Film {
     this.glowDisc.visible = true;
     this.glowDisc.position.set(x, 0.08, z);
     this.glowDisc.scale.setScalar(radius);
-    this.glowDisc.material.opacity = opacity;
+    this.glowDisc.material.opacity = opacity * 0.6;
   }
 
   /** Snow closing in on a camp floor, leaving `hole` units clear around (x, z). */
@@ -318,18 +318,18 @@ export class Film {
    * A camp icing over: vapour banked up on the fence line, a thin veil over the floor, and ice needles
    * shooting up along the fence. k in 0..1; veil = how much of the inside whites out.
    */
-  mist(x, z, k, radius, veil = 0.45) {
+  mist(x, z, k, radius, veil = 0.45, ring = 1) {
     if (k <= 0 || k >= 1) return;
     const env = Math.min(1, k * 7) * (1 - Math.max(0, (k - 0.45) / 0.55) ** 1.4);
     this.mistRing.visible = true;
     this.mistRing.position.set(x, 0.5, z);
     this.mistRing.scale.setScalar(radius * (1.0 + 0.2 * k));
-    this.mistRing.material.opacity = 0.95 * env;
+    this.mistRing.material.opacity = 0.95 * env * ring;
     this.veilDisc.visible = true;
     this.veilDisc.position.set(x, 0.6, z);
     this.veilDisc.scale.setScalar(radius * (1.12 + 0.12 * k));
     this.veilDisc.material.opacity = veil * env;
-    this.bankMat.opacity = 0.95 * env * (1 - 0.5 * Math.max(0, (k - 0.3) / 0.7));
+    this.bankMat.opacity = 0.95 * env * ring * (1 - 0.5 * Math.max(0, (k - 0.3) / 0.7));
     const size = clamp(radius * 0.5, 2.2, 4.4);
     this.bank.forEach((sp, i) => {
       const a = (i / this.bank.length) * Math.PI * 2 + Math.sin(i * 2.3) * 0.05;
@@ -490,8 +490,8 @@ export class Film {
     });
 
     const flicker = 1 + 0.1 * Math.sin(clock.t * 13) + 0.06 * Math.sin(clock.t * 29.7);
-    this.fire.intensity = this.fireLevel * flicker;
-    this.fire2.intensity = this.fire2Level * flicker;
+    this.fire.intensity = this.fireLevel * flicker * 0.6;
+    this.fire2.intensity = this.fire2Level * flicker * 0.6;
     const night = this.night;
     this.scene.background.copy(DAY.bg).lerp(NIGHT.bg, night);
     this.scene.fog.color.copy(this.scene.background);

@@ -11,7 +11,7 @@ export const C = {
   snow: 0xf6f9ff,
   snowShade: 0xdfe8f8,
   ground: 0xfbfcff,
-  floor: 0xb98a80,
+  floor: 0xbb7c6e,
   trunk: 0x6b4a3c,
   pine: [0x5f7c8c, 0x6c8a99, 0x7a98a6],
   wood: 0xa2643d,
@@ -285,7 +285,7 @@ export function makeRock(seed, s = 1) {
 export function makeCliffs(width, depth, rng, slope = 0.19) {
   const parts = [];
   const smooth = [];
-  const tones = [0x77809c, 0x878fa9, 0x69728f, 0x9299b2, 0x606a88];
+  const tones = [0x837689, 0x948495, 0x74697e, 0xa18d9d, 0x6a6278];
   const column = (x, z, r, h, tone) => {
     const sides = 5 + ((rng() * 3) | 0);
     const turn = rng() * 6;
@@ -379,10 +379,10 @@ const ROOFS = {
   red: { roof: 0xa8323c, light: 0xb83a44, dark: 0x7c2630, snow: 0.5, frostTone: 0xf0f3fa },
   gray: { roof: 0x77829f, light: 0x8792b0, dark: 0x5c6682, snow: 0.45, frostTone: 0xdde4f4 },
   city: { roof: 0x5a4a46, light: 0x6a5852, dark: 0x463a37, snow: 0.34, frostTone: 0xf1f4fb },
-  town: { roof: 0x6b5148, light: 0x7a5e52, dark: 0x4a3a35, snow: 0.3, frostTone: 0xc9d2e2, drift: 2 },
-  town2: { roof: 0x62504c, light: 0x73605a, dark: 0x453835, snow: 0.2, frostTone: 0xc4cddd, drift: 1 },
+  town: { roof: 0x56423c, light: 0x644e46, dark: 0x3e302c, snow: 0.2, frostTone: 0xc9d2e2, drift: 1 },
+  town2: { roof: 0x4f413f, light: 0x5d4f4b, dark: 0x3a2f2d, snow: 0.12, frostTone: 0xc4cddd, drift: 0 },
   snowy: { roof: 0x6b5148, light: 0x7a5e52, dark: 0x4a3a35, snow: 0.7, frostTone: 0xeef2fa, drift: 6 },
-  town3: { roof: 0x6f5a50, light: 0x80685c, dark: 0x4a3a35, snow: 0.36, frostTone: 0xe0d2b4, drift: 2 },
+  town3: { roof: 0x5a4a44, light: 0x68564e, dark: 0x3e302c, snow: 0.22, frostTone: 0xe0d2b4, drift: 1 },
 };
 
 /** Log cabin with a shingled, snow-patched roof. kind: 'blue' | 'red' | 'gray' | 'city' */

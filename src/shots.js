@@ -261,16 +261,16 @@ export function buildWorld(f) {
 
   // --- set C: walled town in a forested valley
   const kinds = ['town', 'town2', 'town3'];
-  const houses = [...ringCabins(6, 4.6, 'town', 0.95), ...ringCabins(11, 9.6, 'town', 0.92)].map(([x, z, , sc], i) => [
-    x + Math.sin(i * 2.7) * (i < 6 ? 0.25 : 0.8),
-    z + Math.cos(i * 1.9) * (i < 6 ? 0.25 : 0.8),
+  const houses = [...ringCabins(6, 5.6, 'town', 1.25), ...ringCabins(12, 10.6, 'town', 1.15)].map(([x, z, , sc], i) => [
+    x + Math.sin(i * 2.7) * (i < 6 ? 0.25 : 0.6),
+    z + Math.cos(i * 1.9) * (i < 6 ? 0.25 : 0.6),
     kinds[(i * 2) % 3],
     sc * (0.9 + ((i * 5) % 4) * 0.1),
     Math.atan2(-x, -z) + Math.sin(i * 3.1) * 0.6 + (i % 4 === 1 ? Math.PI / 2 : 0),
   ]);
   w.v1 = stage(VX, 0, 14, 'town', [], houses);
   w.v1.floor.material = new THREE.MeshLambertMaterial({ color: 0xa57473, map: floorMat.map });
-  w.hV = heater('city', VX, 0, 0.62);
+  w.hV = heater('city', VX, 0, 0.8);
   const valley = [];
   for (let i = 0; i < 17000; i++) {
     const x = (rng() - 0.5) * 240;
@@ -436,7 +436,7 @@ export function buildShots(f) {
 
   /** Lone camp: as the fire runs low the snow closes in on the floor from the fence inwards. */
   const chill = (T) => {
-    const keys = [[33.5, 5.4], [34.6, 4.4], [36.8, 3.0], [39.1, 2.2], [40.0, 1.7], [41.3, 1.4]];
+    const keys = [[33.5, 5.6], [36.0, 4.9], [38.0, 4.5], [39.4, 4.0], [40.2, 2.6], [41.3, 1.4]];
     if (T <= keys[0][0]) return;
     let i = 0;
     while (i < keys.length - 2 && T >= keys[i + 1][0]) i++;
@@ -1005,8 +1005,8 @@ export function buildShots(f) {
     w.v1.floor.scale.setScalar(1);
     w.v1.fence.visible = true;
     for (const c of w.v1.cabins) c.scale.setScalar(c.userData.scale);
-    fire('V', w.hV, VX, close ? 40 : 150);
-    f.glow(VX, 0, close ? 6.5 : 12.5, close ? 0.1 : 0.14);
+    fire('V', w.hV, VX, close ? 70 : 150);
+    f.glow(VX, 0, close ? 7 : 12.5, close ? 0.5 : 0.2);
   };
   /** R = reference time. The camera pulls back from the lone camp's furnace while the floor spreads, houses pop up iced, and the wall rises. */
   function townRise(R) {
@@ -1026,8 +1026,8 @@ export function buildShots(f) {
     const flare = 1 - seg(R, 57.85, 58.5);
     f.glow(VX, 0, lerp(5, 12.5, zz), lerp(0.4, 0.14, 1 - flare));
     f.ember(VX, 0, 14.3 * w.v1.floor.scale.x, 0.5 * flare, 0xb89a9a);
-    f.bloom(VX, 2.5, 0, lerp(13, 20, zz), flare);
-    f.mist(VX, 0, seg(R, 58.04, 59.2), 14, 0.7);
+    f.bloom(VX, 2.5, 0, lerp(12, 15, zz), flare * 0.55);
+    f.mist(VX, 0, seg(R, 58.04, 59.2), 14, 0.4, 0.5);
     // a film of frost stays on the ground until the cut
     f.flash(VX, 0, 17, 0.3 * seg(R, 58.7, 59.1));
   }
@@ -1043,7 +1043,7 @@ export function buildShots(f) {
     w.v1.fence.scale.y = 1;
     folk.forEach((s, i) => {
       const a = (i / folk.length) * Math.PI * 2 + 0.3;
-      const r = 2.5 + (i % 3) * 0.5;
+      const r = 3.1 + (i % 3) * 0.45;
       A(s, T, [[59, VX + Math.sin(a) * r, Math.cos(a) * r], [60, VX + Math.sin(a) * r, Math.cos(a) * r]], dt);
       s.group.scale.setScalar(0.85);
       face(s, VX, 0);
