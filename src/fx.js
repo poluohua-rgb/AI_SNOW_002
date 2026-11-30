@@ -122,7 +122,8 @@ export function dirtTexture() {
 export function skyTexture() {
   const w = 1024;
   const h = 640;
-  const [c, ctx] = canvas(w, h);
+  const [c, ctx] = canvas(w * 2, h * 2);
+  ctx.scale(2, 2);
   const rng = mulberry32(31);
   const grad = ctx.createLinearGradient(0, 0, 0, h);
   grad.addColorStop(0, '#1a2c4e');
@@ -212,7 +213,7 @@ float fnoise(vec3 p) {
 float fn = fnoise(vFrostPos * 1.3) * 0.62 + fnoise(vFrostPos * 3.4) * 0.38;
 float fm = smoothstep(0.43 + 0.1 * uFrostIce, 0.6 + 0.08 * uFrostIce, fn + 0.3 * vFrostN.y * (1.0 - uFrostIce));
 float fb = uFrostBase * (1.0 - 0.75 * uFrostIce);
-diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.38, 0.84), uFrost * uFrostIce);
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.45, 0.86), uFrost * uFrostIce);
 diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.95, 0.97, 1.0), vec3(0.86, 0.91, 1.0), uFrostBase * 2.6), uFrost * (fb + (1.0 - fb) * fm));`,
       );
   };

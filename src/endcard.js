@@ -201,14 +201,14 @@ export function makeHunter() {
     part(cyl(0.02, 0.02, 0.5, 4), 0xd8c8a8, [-0.74, 2.9, -0.9], [0.1, 0, 0.5]),
     part(cyl(0.02, 0.02, 0.5, 4), 0xd8c8a8, [-0.66, 2.96, -0.86], [0.1, 0, 0.42]),
   ];
-  body.add(mesh(torso, smoothMat));
+  body.add(mesh(torso, plainSmooth));
   const legs = [];
   for (const x of [-0.36, 0.36]) {
     legs.push(part(cyl(0.3, 0.27, 0.95, 8), 0x5a4636, [x, 0.5, 0]));
     legs.push(part(box(0.52, 0.32, 0.78), MITT, [x, 0.16, 0.1]));
     legs.push(...fluff(8, 0.3, 0.36, 0.1).map((g) => g.translate(x, 0, 0)));
   }
-  group.add(mesh(legs, smoothMat));
+  group.add(mesh(legs, plainSmooth));
 
   const head = new THREE.Group();
   head.position.set(0, 3.3, 0.02);
@@ -219,7 +219,7 @@ export function makeHunter() {
         part(ball(0.4, 10, 8), 0xf1c9a5, [0, -0.02, 0.2]),
         ...fluff(14, 0.5, 0, 0.19).map((g) => g.rotateX(Math.PI / 2).translate(0, 0, 0.2)),
       ],
-      smoothMat,
+      plainSmooth,
     ),
   );
   body.add(head);
@@ -227,7 +227,7 @@ export function makeHunter() {
   const makeArm = (side) => {
     const shoulder = new THREE.Group();
     shoulder.position.set(side * 0.8, 2.72, 0);
-    shoulder.add(mesh([part(ball(0.3, 10, 8), COAT, [0, 0, 0]), part(cyl(0.27, 0.24, 0.85, 8), COAT, [0, -0.43, 0])], smoothMat));
+    shoulder.add(mesh([part(ball(0.3, 10, 8), COAT, [0, 0, 0]), part(cyl(0.27, 0.24, 0.85, 8), COAT, [0, -0.43, 0])], plainSmooth));
     const elbow = new THREE.Group();
     elbow.position.set(0, -0.85, 0);
     elbow.add(
@@ -238,7 +238,7 @@ export function makeHunter() {
           ...fluff(9, 0.2, -0.72, 0.13),
           part(ball(0.25, 9, 7), MITT, [0, -0.93, 0]),
         ],
-        smoothMat,
+        plainSmooth,
       ),
     );
     shoulder.add(elbow);
@@ -272,7 +272,7 @@ export function makeHunter() {
 /** Backdrop for the end card: cloud sky, distant peaks. */
 export function makeBackdrop() {
   const group = new THREE.Group();
-  const sky = new THREE.Mesh(new THREE.PlaneGeometry(430, 250), new THREE.MeshBasicMaterial({ map: skyTexture(), color: new THREE.Color(1.22, 1.2, 1.16), fog: false, depthWrite: false }));
+  const sky = new THREE.Mesh(new THREE.PlaneGeometry(430, 250), new THREE.MeshBasicMaterial({ map: skyTexture(), color: new THREE.Color(0.98, 0.98, 0.99), fog: false, depthWrite: false }));
   sky.position.set(0, 62, -230);
   sky.renderOrder = -10;
   group.add(sky);

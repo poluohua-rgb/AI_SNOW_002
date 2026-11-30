@@ -463,6 +463,7 @@ export class Film {
     this.hazeTone = null;
     this.starCount = 0;
     this.vignette = 0;
+    this.shade = 1;
     frost.value = 0;
     frostBase.value = 0.3;
     frostIce.value = 0.85;
@@ -504,6 +505,7 @@ export class Film {
     this.hemi.intensity = DAY.hemi + (NIGHT.hemi - DAY.hemi) * night;
     this.sun.color.copy(DAY.sun).lerp(NIGHT.sun, night);
     this.sun.intensity = DAY.sunI + (NIGHT.sunI - DAY.sunI) * night;
+    this.sun.shadow.intensity = this.shade;
 
     const { tx, tz, dist } = this.camState;
     this.camera.updateProjectionMatrix();

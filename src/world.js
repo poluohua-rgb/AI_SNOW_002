@@ -281,33 +281,66 @@ export function makeRock(seed, s = 1) {
   );
 }
 
-/** Columnar rock wall with snow caps and a snowy plateau behind; the front edge runs along z = x * slope. */
-export function makeCliffs(width, depth, rng, slope = 0.19) {
+/** Foot of the valley's rock wall: z of the cliff base at x (both relative to the town). */
+export function cliffFront(x) {
+  if (x < -12) return -38 + (x + 12) * 1.55;
+  if (x < 10) return -38 + Math.sin(x * 0.55) * 1.2;
+  if (x < 14) return -39 + (x - 10) * 1.9;
+  return -31.4 + (x - 14) * 0.5;
+}
+
+/** Fractured rock wall: stacked angular blocks with snow slabs and icicles, a snowfield on top. */
+export function makeCliffs(rng) {
   const parts = [];
   const smooth = [];
-  const tones = [0x837689, 0x948495, 0x74697e, 0xa18d9d, 0x6a6278];
-  const column = (x, z, r, h, tone) => {
-    const sides = 5 + ((rng() * 3) | 0);
-    const turn = rng() * 6;
-    parts.push(part(cyl(r * (0.78 + rng() * 0.14), r, h, sides), tone, [x, h / 2, z], [0, turn, 0]));
-    smooth.push(part(ball(r * 0.74, 8, 5), C.snow, [x, h, z - r * 0.08], [0, turn, 0], [1, 0.24, 1]));
-    // snow sagging over the lip, a short icicle fringe below it
-    if (rng() > 0.35) smooth.push(part(ball(r * 0.4, 6, 4), 0xf4f7fc, [x - r * 0.25, h - 0.25, z + r * 0.62], [0, 0, 0], [1.5, 0.75, 0.6]));
+  const tones = [0x66709a, 0x596288, 0x737da6, 0x4f587c, 0x626b93];
+  const tone = () => tones[(rng() * tones.length) | 0];
+  const rock = (x, y0, z, w, h, d, snow = true) => {
+    const g = box(w, h, d);
+    const p = g.attributes.position;
+    const taper = 0.8 + rng() * 0.16;
+    const lean = [(rng() - 0.5) * 0.5, (rng() - 0.5) * 0.5];
+    for (let k = 0; k < p.count; k++) {
+      if (p.getY(k) > 0) {
+        p.setX(k, p.getX(k) * taper + lean[0]);
+        p.setZ(k, p.getZ(k) * taper + lean[1]);
+      }
+    }
+    const yaw = (rng() - 0.5) * 0.7;
+    parts.push(part(g, tone(), [x, y0 + h / 2, z], [0, yaw, 0]));
+    if (!snow) return;
+    const top = y0 + h;
+    const sw = w * taper * (1.0 + rng() * 0.1);
+    const sd = d * taper * (1.0 + rng() * 0.1);
+    smooth.push(part(box(sw, 0.5 + rng() * 0.3, sd), C.snow, [x + lean[0], top + 0.2, z + lean[1]], [0, yaw, 0]));
+    // snow sagging over the lip with a fringe of icicles
+    if (rng() > 0.3) {
+      const lip = sw * (0.4 + rng() * 0.4);
+      const lx = x + lean[0] + (rng() - 0.5) * (sw - lip);
+      const lz = z + lean[1] + sd / 2 + 0.05;
+      smooth.push(part(box(lip, 0.7 + rng() * 0.5, 0.36), 0xf4f7fc, [lx, top - 0.1, lz], [0, yaw, 0]));
+      const n = 2 + ((rng() * 4) | 0);
+      for (let k = 0; k < n; k++) {
+        const len = 0.5 + rng() * 1.3;
+        parts.push(part(cone(0.13, len, 4), 0xe9f2ff, [lx + ((k + 0.5) / n - 0.5) * lip, top - 0.5 - len / 2, lz + 0.05], [Math.PI, 0, 0]));
+      }
+    }
   };
-  for (let x = -width / 2; x < width / 2; x += 2.4 + rng() * 1.8) {
-    const front = x * slope + (rng() - 0.5) * 3.5;
-    const h = 5.5 + rng() * 4;
-    column(x, front - 2.8, 2.3 + rng() * 1.5, h, tones[(rng() * 5) | 0]);
-    column(x + 1.5, front - 7 - rng() * 2.5, 3 + rng() * 2, h + 2.5 + rng() * 3, tones[(rng() * 5) | 0]);
-    if (rng() > 0.3) column(x + rng() * 3, front + 0.4 + rng() * 2.4, 1.5 + rng() * 1.5, 1.2 + rng() * 2.6, tones[(rng() * 5) | 0]);
-    if (rng() > 0.4) column(x - 1.5 + rng() * 3, front - 1.2, 2.2 + rng() * 1.2, 2.5 + rng() * 2, tones[(rng() * 5) | 0]);
-    if (rng() > 0.6) column(x + rng() * 3, front - 15 - rng() * 6, 4 + rng() * 2.5, h + 6 + rng() * 4, tones[(rng() * 5) | 0]);
+  for (let x = -62; x < 66; x += 2.6 + rng() * 1.6) {
+    const front = cliffFront(x) + (rng() - 0.5) * 1.2;
+    const w = 3.2 + rng() * 2.4;
+    const h = 6.2 + rng() * 2.6;
+    const d = 3.4 + rng() * 2;
+    rock(x, 0, front - d / 2 - 0.4, w, h, d);
+    // a taller course behind, mostly buried under the snowfield
+    rock(x + 1.2 + rng(), 0, front - d - 3 - rng() * 2, 4 + rng() * 2.5, h + 1.8 + rng() * 1.6, 4.5, rng() > 0.5);
+    // fallen blocks at the foot of the wall
+    if (rng() > 0.35) rock(x + (rng() - 0.5) * 2.5, 0, front + 0.6 + rng() * 1.6, 1.6 + rng() * 1.6, 1.2 + rng() * 2.4, 1.6 + rng() * 1.4);
+    if (rng() > 0.6) rock(x + (rng() - 0.5) * 2.5, 0, front - 0.6, 2.2 + rng() * 1.2, 3 + rng() * 2, 2.4);
+    // the snowfield on top, laid in strips that follow the broken front
+    const sx = 4.4;
+    smooth.push(part(box(sx, 1.2, 70), 0xf1f5fb, [x, h + 0.9 + rng() * 0.5, front - d - 3.5 - 35], [0, 0, (rng() - 0.5) * 0.04]));
   }
-  // snowfield on top of the wall, tilted so it follows the diagonal front
-  const cap = box(width, 1, depth);
-  const p = cap.attributes.position;
-  for (let k = 0; k < p.count; k++) p.setZ(k, p.getZ(k) + p.getX(k) * slope);
-  smooth.push(part(cap, 0xeef2f9, [0, 7.4, -depth / 2 - 9]));
   const g = mesh(parts, plainFlat);
   g.add(mesh(smooth, plainSmooth));
   return g;
@@ -380,17 +413,19 @@ const ROOFS = {
   red: { roof: 0xa8323c, light: 0xb83a44, dark: 0x7c2630, snow: 0.5, frostTone: 0xf0f3fa },
   gray: { roof: 0x77829f, light: 0x8792b0, dark: 0x5c6682, snow: 0.45, frostTone: 0xdde4f4 },
   city: { roof: 0x5a4a46, light: 0x6a5852, dark: 0x463a37, snow: 0.34, frostTone: 0xf1f4fb },
-  town: { roof: 0x56423c, light: 0x644e46, dark: 0x3e302c, snow: 0.34, frostTone: 0xc9d2e2, drift: 3 },
-  town2: { roof: 0x4f413f, light: 0x5d4f4b, dark: 0x3a2f2d, snow: 0.24, frostTone: 0xc4cddd, drift: 2, shape: [1.38, 0.9, 1.0] },
-  town4: { roof: 0x4a3c3a, light: 0x57474a, dark: 0x352b2c, snow: 0.8, frostTone: 0xe6ebf5, drift: 6, shape: [1.12, 1.0, 1.2] },
+  town: { roof: 0x4f4553, light: 0x5c5161, dark: 0x38303c, snow: 0.1, frostTone: 0xc9d2e2, drift: 0, fleck: 14, edge: 0xb9bccb },
+  town2: { roof: 0x54464a, light: 0x625257, dark: 0x3a2f33, snow: 0.08, frostTone: 0xc4cddd, drift: 0, fleck: 10, edge: 0x8d8590, shape: [1.38, 0.9, 1.0] },
+  town4: { roof: 0x4a3c3a, light: 0x57474a, dark: 0x352b2c, snow: 0.62, frostTone: 0xd9d3c8, drift: 3, fleck: 10, edge: 0xe6e2d8, shape: [1.12, 1.0, 1.2] },
   snowy: { roof: 0x6b5148, light: 0x7a5e52, dark: 0x4a3a35, snow: 0.7, frostTone: 0xeef2fa, drift: 6 },
-  town3: { roof: 0x5a4a44, light: 0x68564e, dark: 0x3e302c, snow: 0.3, frostTone: 0xe0d2b4, drift: 2, shape: [0.92, 1.34, 0.92] },
+  town3: { roof: 0x5a4a44, light: 0x68564e, dark: 0x3e302c, snow: 0.1, frostTone: 0xe0d2b4, drift: 0, fleck: 10, edge: 0xa9a29c, shape: [0.92, 1.34, 0.92] },
 };
 
 /** Log cabin with a shingled, snow-patched roof. kind: 'blue' | 'red' | 'gray' | 'city' */
 export function makeCabin(kind = 'blue', scale = 1) {
   if (!cabinCache[kind]) {
-    const { roof, light, dark, snow, frostTone, drift = 0, shape } = ROOFS[kind];
+    const { roof, light, dark, snow, frostTone, drift = 0, fleck = 0, edge, shape } = ROOFS[kind];
+    const trim = edge ?? (snow > 0.4 ? C.snow : frostTone);
+    const streak = new THREE.Color(roof).lerp(new THREE.Color(C.snow), 0.45).getHex();
     const rng = mulberry32(kind.length * 7 + 3);
     const parts = [part(box(1.96, 0.16, 1.6), 0x6a6470, [0, 0.08, 0]), part(box(1.62, 0.9, 1.3), 0x4a2c20, [0, 0.55, 0])];
     for (let i = 0; i < 4; i++) {
@@ -425,9 +460,17 @@ export function makeCabin(kind = 'blue', scale = 1) {
         const z = (rng() - 0.5) * (1.9 - wide);
         parts.push(part(box(len, 0.1, wide), d % 2 ? frostTone : C.snow, [mid[0] + up[0] * along, mid[1] + up[1] * along + 0.085, z], rot));
       }
-      parts.push(part(box(0.16, 0.1, 2.04), snow > 0.4 ? C.snow : frostTone, [side * 1.2, 0.96, 0], rot));
+      // streaks of snow left between the shingles of a mostly thawed roof
+      for (let d = 0; d < fleck; d++) {
+        const len = 0.22 + rng() * 0.55;
+        const wide = 0.06 + rng() * 0.08;
+        const along = (rng() - 0.5) * (run - len) * 0.92;
+        const z = (rng() - 0.5) * (1.92 - wide);
+        parts.push(part(box(len, 0.08, wide), d % 3 === 0 ? C.snow : d % 3 === 1 ? frostTone : streak, [mid[0] + up[0] * along, mid[1] + up[1] * along + 0.08, z], rot));
+      }
+      parts.push(part(box(0.16, 0.1, 2.04), trim, [side * 1.2, 0.96, 0], rot));
     }
-    parts.push(part(box(0.22, 0.12, 2.04), snow > 0.4 ? C.snow : frostTone, [0, 1.62, 0]));
+    parts.push(part(box(0.22, 0.12, 2.04), trim, [0, 1.62, 0]));
     parts.push(part(box(0.3, 0.6, 0.3), 0x6d6772, [0.48, 1.42, -0.42]), part(box(0.38, 0.1, 0.38), C.snow, [0.48, 1.75, -0.42]));
     parts.push(part(box(0.56, 0.74, 0.08), 0x4a2e1f, [-0.36, 0.44, 0.75]), part(box(0.5, 0.5, 0.08), 0x4a2e1f, [0.44, 0.6, 0.75]));
     parts.push(part(box(0.3, 0.26, 0.3), 0x8a6a48, [1.08, 0.13, 0.5]), part(box(0.24, 0.2, 0.24), 0x9a7650, [1.06, 0.36, 0.48], [0, 0.4, 0]));
@@ -556,7 +599,7 @@ export function makeHeater(kind) {
       [1.44, 3.7],
       [1.52, 4.45],
     ])
-      parts.push(part(torus(r, 0.07, 18, 5), C.gold, [0, y, 0], [Math.PI / 2, 0, 0]));
+      parts.push(part(torus(r, 0.055, 18, 5), 0x8f7340, [0, y, 0], [Math.PI / 2, 0, 0]));
     ringOf(4, (a) => {
       parts.push(part(box(0.6, 1.0, 1.5), 0x2a2b33, [Math.sin(a + 0.78) * 2.3, 0.5, Math.cos(a + 0.78) * 2.3], [0, a + 0.78, 0]));
       parts.push(part(cyl(0.2, 0.2, 3.2, 6), 0x23252d, [Math.sin(a + 0.4) * 1.85, 2.1, Math.cos(a + 0.4) * 1.85]));
@@ -612,7 +655,7 @@ export function makeFence(style, R, gaps = [], rng = Math.random) {
   const smoothParts = [];
   const dark = style === 'wood';
   const town = style === 'town';
-  const tk = town ? 1.5 : 1;
+  const tk = town ? 1.15 : 1;
   const vertex = (i) => {
     const a = (i / sides) * Math.PI * 2;
     return [Math.sin(a) * R, Math.cos(a) * R];
@@ -631,27 +674,27 @@ export function makeFence(style, R, gaps = [], rng = Math.random) {
 
     if (style === 'stone' || town) {
       if (!open) {
-        parts.push(part(box(0.9 * tk, 0.5 * tk, len), town ? 0x3a3348 : 0x4f5466, [mx, 0.25 * tk, mz], [0, yaw, 0]));
-        parts.push(part(box(0.8 * tk, 0.75 * tk, len), town ? 0x453d55 : C.stoneDark, [mx, 0.82 * tk, mz], [0, yaw, 0]));
-        parts.push(part(box(0.12, 0.62 * tk, len * 0.97), town ? 0x4b435c : 0x3d70e2, [mx + nx * 0.42 * tk, 0.62 * tk, mz + nz * 0.42 * tk], [0, yaw, 0]));
-        parts.push(part(box(0.12, 0.2 * tk, len * 0.97), town ? 0x6a6280 : C.blueLight, [mx + nx * 0.44 * tk, 1.0 * tk, mz + nz * 0.44 * tk], [0, yaw, 0]));
-        parts.push(part(box(0.95 * tk, 0.14 * tk, len), town ? 0x5c5570 : C.stone, [mx, 1.26 * tk, mz], [0, yaw, 0]));
+        parts.push(part(box(0.9 * tk, 0.5 * tk, len), town ? 0x383a56 : 0x4f5466, [mx, 0.25 * tk, mz], [0, yaw, 0]));
+        parts.push(part(box(0.8 * tk, 0.75 * tk, len), town ? 0x434565 : C.stoneDark, [mx, 0.82 * tk, mz], [0, yaw, 0]));
+        parts.push(part(box(0.12, 0.62 * tk, len * 0.97), town ? 0x484b6c : 0x3d70e2, [mx + nx * 0.42 * tk, 0.62 * tk, mz + nz * 0.42 * tk], [0, yaw, 0]));
+        parts.push(part(box(0.12, 0.2 * tk, len * 0.97), town ? 0x62668a : C.blueLight, [mx + nx * 0.44 * tk, 1.0 * tk, mz + nz * 0.44 * tk], [0, yaw, 0]));
+        parts.push(part(box(0.95 * tk, 0.14 * tk, len), town ? 0x565a7c : C.stone, [mx, 1.26 * tk, mz], [0, yaw, 0]));
         const n = Math.max(2, Math.round(len / 1.1));
         for (let k = 0; k < n; k++) {
           const f = (k + 0.5) / n;
-          parts.push(part(box(0.26 * tk, 0.2 * tk, 0.5), town ? 0xc9cfdc : 0xa3a9b8, [x0 + (x1 - x0) * f + nx * 0.3 * tk, 1.42 * tk, z0 + (z1 - z0) * f + nz * 0.3 * tk], [0, yaw, 0]));
+          parts.push(part(box(0.26 * tk, 0.2 * tk, 0.5), town ? 0x8d92ab : 0xa3a9b8, [x0 + (x1 - x0) * f + nx * 0.3 * tk, 1.42 * tk, z0 + (z1 - z0) * f + nz * 0.3 * tk], [0, yaw, 0]));
         }
       }
-      parts.push(part(box(1.05 * tk, 0.4 * tk, 1.05 * tk), town ? 0x48405a : C.blueDark, [x0, 0.2 * tk, z0], [0, yaw, 0]));
-      parts.push(part(box(0.92 * tk, 1.8 * tk, 0.92 * tk), town ? 0x625a78 : C.blue, [x0, 1.1 * tk, z0], [0, yaw, 0]));
-      parts.push(part(box(1.1 * tk, 0.22 * tk, 1.1 * tk), town ? 0x6a6280 : C.blueLight, [x0, 2.05 * tk, z0], [0, yaw, 0]));
+      parts.push(part(box(1.05 * tk, 0.4 * tk, 1.05 * tk), town ? 0x414364 : C.blueDark, [x0, 0.2 * tk, z0], [0, yaw, 0]));
+      parts.push(part(box(0.92 * tk, 1.8 * tk, 0.92 * tk), town ? 0x585b80 : C.blue, [x0, 1.1 * tk, z0], [0, yaw, 0]));
+      parts.push(part(box(1.1 * tk, 0.22 * tk, 1.1 * tk), town ? 0x62668a : C.blueLight, [x0, 2.05 * tk, z0], [0, yaw, 0]));
       for (const [cx, cz] of [
         [-1, -1],
         [1, -1],
         [-1, 1],
         [1, 1],
       ])
-        parts.push(part(box(0.3 * tk, 0.3 * tk, 0.3 * tk), town ? 0x625a78 : C.blue, [x0 + (cx * Math.cos(yaw) + cz * Math.sin(yaw)) * 0.4 * tk, 2.3 * tk, z0 + (-cx * Math.sin(yaw) + cz * Math.cos(yaw)) * 0.4 * tk], [0, yaw, 0]));
+        parts.push(part(box(0.3 * tk, 0.3 * tk, 0.3 * tk), town ? 0x585b80 : C.blue, [x0 + (cx * Math.cos(yaw) + cz * Math.sin(yaw)) * 0.4 * tk, 2.3 * tk, z0 + (-cx * Math.sin(yaw) + cz * Math.cos(yaw)) * 0.4 * tk], [0, yaw, 0]));
       parts.push(part(box(0.5 * tk, 0.08, 0.5 * tk), C.snow, [x0, 2.2 * tk, z0], [0, yaw, 0]));
       continue;
     }

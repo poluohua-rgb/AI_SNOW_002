@@ -35,6 +35,7 @@ export function setStyleGlow(names, level) {
   for (const key in styleMats) if (names.includes(key.split(':')[0])) styleMats[key].emissive.setRGB(0.5 * level, 0.33 * level, 0.08 * level);
 }
 
+let faceGeom;
 let axeGeom;
 let gunGeom;
 const furGeoms = {};
@@ -97,6 +98,14 @@ export class Settler {
     const fur = new THREE.Mesh(furGeom(style.fur), plainSmooth);
     fur.castShadow = true;
     bones.head.add(fur);
+    if (!faceGeom) {
+      faceGeom = merged([
+        part(ball(0.3, 10, 8), 0xf0c6a2, [0, 0.4, 0.2], [0, 0, 0], [1, 1.05, 0.62]),
+        part(ball(0.045, 6, 5), 0x2a1c16, [-0.11, 0.45, 0.385]),
+        part(ball(0.045, 6, 5), 0x2a1c16, [0.11, 0.45, 0.385]),
+      ]);
+    }
+    bones.head.add(new THREE.Mesh(faceGeom, plainSmooth));
 
     if (!axeGeom) {
       axeGeom = merged([
@@ -352,6 +361,7 @@ export class Bear {
     this.roar = 0;
     this.flash = 0;
     this.tilt = 0;
+    this.smoothPath = true;
     this.group = new THREE.Group();
     this.inner = new THREE.Group();
     this.group.add(this.inner);
@@ -432,10 +442,39 @@ export function follow(actor, t, keys, dt) {
   const b = keys[Math.min(i + 1, keys.length - 1)];
   const span = b[0] - a[0];
   const k = span > 0 ? Math.min(1, Math.max(0, (t - a[0]) / span)) : 1;
-  const x = a[1] + (b[1] - a[1]) * k;
-  const z = a[2] + (b[2] - a[2]) * k;
-  const dx = b[1] - a[1];
-  const dz = b[2] - a[2];
+  let x = a[1] + (b[1] - a[1]) * k;
+  let z = a[2] + (b[2] - a[2]) * k;
+  let dx = b[1] - a[1];
+  let dz = b[2] - a[2];
+  if (actor.smoothPath && span > 0 && Math.hypot(dx, dz) > 0.05) {
+    // Hermite through the keys: speed carries across a key unless the actor stands still on either side of it
+    const tangent = (j) => {
+      const p = keys[j - 1];
+      const q = keys[j + 1];
+      const c = keys[j];
+      if (!p || !q || Math.hypot(c[1] - p[1], c[2] - p[2]) < 0.05 || Math.hypot(q[1] - c[1], q[2] - c[2]) < 0.05) return [0, 0];
+      return [(q[1] - p[1]) / (q[0] - p[0]), (q[2] - p[2]) / (q[0] - p[0])];
+    };
+    const m0 = tangent(i);
+    const m1 = tangent(Math.min(i + 1, keys.length - 1));
+    const k2 = k * k;
+    const k3 = k2 * k;
+    const h00 = 2 * k3 - 3 * k2 + 1;
+    const h10 = k3 - 2 * k2 + k;
+    const h01 = -2 * k3 + 3 * k2;
+    const h11 = k3 - k2;
+    x = h00 * a[1] + h10 * span * m0[0] + h01 * b[1] + h11 * span * m1[0];
+    z = h00 * a[2] + h10 * span * m0[1] + h01 * b[2] + h11 * span * m1[1];
+    const d00 = 6 * k2 - 6 * k;
+    const d10 = 3 * k2 - 4 * k + 1;
+    const d11 = 3 * k2 - 2 * k;
+    const vx = (d00 * a[1] + d10 * span * m0[0] - d00 * b[1] + d11 * span * m1[0]) / span;
+    const vz = (d00 * a[2] + d10 * span * m0[1] - d00 * b[2] + d11 * span * m1[1]) / span;
+    if (Math.hypot(vx, vz) > 0.3) {
+      dx = vx;
+      dz = vz;
+    }
+  }
   const active = t >= keys[0][0] && t < keys[keys.length - 1][0] && Math.hypot(dx, dz) > 0.05 && k < 1 && t >= a[0];
   actor.pos.x = x;
   actor.pos.z = z;
