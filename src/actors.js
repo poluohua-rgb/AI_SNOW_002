@@ -8,7 +8,7 @@ import { assets, teamTexture } from './assets.js';
 export const STYLES = {
   blue: { coat: [0x123a7a, 0x3a8ff0], fur: 0xf4f6fa, leather: 0x3f63b4 },
   red: { coat: [0x6e1016, 0xd8424a], fur: 0xb8343c, leather: 0x8a2a2e },
-  tan: { coat: [0x5a3a22, 0xc08a4c], fur: 0xf3efe6, leather: null, hood: [0xb9b3a8, 0xfbf7ee] },
+  tan: { coat: [0x5a3a22, 0xc08a4c], fur: 0xf3efe6, leather: null, hood: [0x6e4c30, 0xc0915e] },
   teal: { coat: [0x0f4a55, 0x34b0c0], fur: 0xf3efe6, leather: null },
   olive: { coat: [0x3d4020, 0x969a52], fur: 0xf3efe6, leather: null },
   rose: { coat: [0x6a2422, 0xd66a62], fur: 0xf3efe6, leather: null },
@@ -100,9 +100,9 @@ export class Settler {
     bones.head.add(fur);
     if (!faceGeom) {
       faceGeom = merged([
-        part(ball(0.3, 10, 8), 0xf0c6a2, [0, 0.4, 0.2], [0, 0, 0], [1, 1.05, 0.62]),
-        part(ball(0.045, 6, 5), 0x2a1c16, [-0.11, 0.45, 0.385]),
-        part(ball(0.045, 6, 5), 0x2a1c16, [0.11, 0.45, 0.385]),
+        part(ball(0.27, 10, 8), 0xd39c78, [0, 0.4, 0.17], [0, 0, 0], [1, 1.05, 0.62]),
+        part(ball(0.042, 6, 5), 0x2a1c16, [-0.1, 0.45, 0.335]),
+        part(ball(0.042, 6, 5), 0x2a1c16, [0.1, 0.45, 0.335]),
       ]);
     }
     bones.head.add(new THREE.Mesh(faceGeom, plainSmooth));
