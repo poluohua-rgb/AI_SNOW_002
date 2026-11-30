@@ -375,7 +375,7 @@ export function makePlankStack() {
 const cabinCache = {};
 let cabinGlow;
 const ROOFS = {
-  blue: { roof: 0x2f4596, light: 0x3b55ad, dark: 0x22326c, snow: 0.38, frostTone: 0x8ba2de },
+  blue: { roof: 0x3a4b8e, light: 0x4759a2, dark: 0x2a3566, snow: 0.38, frostTone: 0x8ba2de },
   red: { roof: 0xa8323c, light: 0xb83a44, dark: 0x7c2630, snow: 0.5, frostTone: 0xf0f3fa },
   gray: { roof: 0x77829f, light: 0x8792b0, dark: 0x5c6682, snow: 0.45, frostTone: 0xdde4f4 },
   city: { roof: 0x5a4a46, light: 0x6a5852, dark: 0x463a37, snow: 0.34, frostTone: 0xf1f4fb },
@@ -611,27 +611,27 @@ export function makeFence(style, R, gaps = [], rng = Math.random) {
 
     if (style === 'stone' || town) {
       if (!open) {
-        parts.push(part(box(0.9, 0.5, len), town ? 0x39405a : 0x4f5466, [mx, 0.25, mz], [0, yaw, 0]));
-        parts.push(part(box(0.8, 0.75, len), town ? 0x444c68 : C.stoneDark, [mx, 0.82, mz], [0, yaw, 0]));
-        parts.push(part(box(0.12, 0.62, len * 0.97), town ? 0x4a5370 : 0x3d70e2, [mx + nx * 0.42, 0.62, mz + nz * 0.42], [0, yaw, 0]));
-        parts.push(part(box(0.12, 0.2, len * 0.97), town ? 0x6a7491 : C.blueLight, [mx + nx * 0.44, 1.0, mz + nz * 0.44], [0, yaw, 0]));
-        parts.push(part(box(0.95, 0.14, len), town ? 0x5d6682 : C.stone, [mx, 1.26, mz], [0, yaw, 0]));
+        parts.push(part(box(0.9, 0.5, len), town ? 0x37344f : 0x4f5466, [mx, 0.25, mz], [0, yaw, 0]));
+        parts.push(part(box(0.8, 0.75, len), town ? 0x423e5c : C.stoneDark, [mx, 0.82, mz], [0, yaw, 0]));
+        parts.push(part(box(0.12, 0.62, len * 0.97), town ? 0x474364 : 0x3d70e2, [mx + nx * 0.42, 0.62, mz + nz * 0.42], [0, yaw, 0]));
+        parts.push(part(box(0.12, 0.2, len * 0.97), town ? 0x666183 : C.blueLight, [mx + nx * 0.44, 1.0, mz + nz * 0.44], [0, yaw, 0]));
+        parts.push(part(box(0.95, 0.14, len), town ? 0x595475 : C.stone, [mx, 1.26, mz], [0, yaw, 0]));
         const n = Math.max(2, Math.round(len / 1.1));
         for (let k = 0; k < n; k++) {
           const f = (k + 0.5) / n;
           parts.push(part(box(0.26, 0.2, 0.5), 0xa3a9b8, [x0 + (x1 - x0) * f + nx * 0.3, 1.42, z0 + (z1 - z0) * f + nz * 0.3], [0, yaw, 0]));
         }
       }
-      parts.push(part(box(1.05, 0.4, 1.05), town ? 0x4a5066 : C.blueDark, [x0, 0.2, z0], [0, yaw, 0]));
-      parts.push(part(box(0.92, 1.8, 0.92), town ? 0x666d84 : C.blue, [x0, 1.1, z0], [0, yaw, 0]));
-      parts.push(part(box(1.1, 0.22, 1.1), town ? 0x6a7491 : C.blueLight, [x0, 2.05, z0], [0, yaw, 0]));
+      parts.push(part(box(1.05, 0.4, 1.05), town ? 0x46425b : C.blueDark, [x0, 0.2, z0], [0, yaw, 0]));
+      parts.push(part(box(0.92, 1.8, 0.92), town ? 0x5f5a78 : C.blue, [x0, 1.1, z0], [0, yaw, 0]));
+      parts.push(part(box(1.1, 0.22, 1.1), town ? 0x666183 : C.blueLight, [x0, 2.05, z0], [0, yaw, 0]));
       for (const [cx, cz] of [
         [-1, -1],
         [1, -1],
         [-1, 1],
         [1, 1],
       ])
-        parts.push(part(box(0.3, 0.3, 0.3), town ? 0x666d84 : C.blue, [x0 + (cx * Math.cos(yaw) + cz * Math.sin(yaw)) * 0.4, 2.3, z0 + (-cx * Math.sin(yaw) + cz * Math.cos(yaw)) * 0.4], [0, yaw, 0]));
+        parts.push(part(box(0.3, 0.3, 0.3), town ? 0x5f5a78 : C.blue, [x0 + (cx * Math.cos(yaw) + cz * Math.sin(yaw)) * 0.4, 2.3, z0 + (-cx * Math.sin(yaw) + cz * Math.cos(yaw)) * 0.4], [0, yaw, 0]));
       parts.push(part(box(0.5, 0.08, 0.5), C.snow, [x0, 2.2, z0], [0, yaw, 0]));
       continue;
     }
