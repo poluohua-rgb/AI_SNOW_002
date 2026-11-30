@@ -1030,7 +1030,7 @@ export function buildShots(f) {
     w.c2.fence.scale.y = 1;
     fireB('furnace1', 40);
     f.glow(LX, 0, 7.2, 0.3);
-    const bearAlive = T < 52.05;
+    const bearAlive = T < 52.25;
     tans.slice(1).forEach((s, i) => {
       const [hx, hz] = home[i];
       const [cx, cz] = chopAt[i];
@@ -1045,14 +1045,14 @@ export function buildShots(f) {
       if (T > 49.3) {
         // a small bundle on the back during the fight, the full load once the bear is down
         s.carry = true;
-        const load = sm(seg(T, 52.15, 52.55));
+        const load = sm(seg(T, 52.3, 52.65));
         s.stack.scale.set(lerp(0.85, 1.15, load), lerp(0.42, 1.2, load), lerp(0.85, 1.15, load));
       }
       if (T > 49.85 && bearAlive) {
         s.pose = 'chop';
         face(s, LX - 7.2, 4.5);
       }
-      if (T > 49.85 && T < 52.25) f.bar(LX + fx, 2.9, fz, 0.95 - 0.5 * seg(T, 49.9, 52.05) * (0.5 + i * 0.25), '#7be33a');
+      if (T > 49.85 && T < 52.4) f.bar(LX + fx, 2.9, fz, 0.95 - 0.5 * seg(T, 49.9, 52.25) * (0.5 + i * 0.25), '#7be33a');
     });
     if (bearAlive) {
       B(bearB, T, [[46.5, LX - 9.6, -3.8], [48.4, LX - 11.5, -4.5], [49.6, LX - 7.2, 4.5], [52.4, LX - 7.2, 4.5]], dt);
@@ -1060,7 +1060,7 @@ export function buildShots(f) {
         face(bearB, LX - 7.2, 9);
         bearB.rear = 0.2 * Math.abs(Math.sin(T * 7));
         bearB.flash = (T * 5) % 1 < 0.3 ? 0.7 : 0;
-        f.bar(LX - 7.2, 3.9, 4.5, 1 - seg(T, 49.85, 51.9), '#e2333d');
+        f.bar(LX - 7.2, 3.9, 4.5, 1 - seg(T, 49.85, 52.15), '#e2333d');
         sparks(T, LX - 7.0, 1.0, 5.3, 8);
       }
     } else {
@@ -1068,7 +1068,7 @@ export function buildShots(f) {
       w.pileB2.visible = T < 53.45;
       f.floats(T, 52.6, 53.45, 9, LX - 7.2, 1.2, 4.6, '+100', 'plus', 90);
     }
-    if (T > 51.8) f.arc(T, 51.8, 52.5, f.proj(LX - 7.2, 1.5, 4.5), f.proj(LX - 8.5, 4.5, 3.5), 6, 'meat', 40, 120);
+    if (T > 51.9) f.arc(T, 51.9, 52.6, f.proj(LX - 7.2, 1.5, 4.5), f.proj(LX - 8.5, 4.5, 3.5), 6, 'meat', 40, 120);
     handPx(T, 46.5, [[46.68, 505, 484], [46.8, 505, 484], [47.0, 463, 492], [47.2, 497, 569], [47.4, 540, 480], [47.6, 590, 416], [47.8, 421, 586], [48.0, 455, 480], [48.2, 463, 416], [48.4, 357, 437], [48.6, 357, 480], [48.8, 484, 387], [49.0, 378, 387], [49.2, 188, 514], [49.4, 323, 641], [49.6, 400, 759], [49.8, 400, 759], [50.0, 378, 632], [50.2, 336, 569], [50.4, 472, 569], [50.6, 440, 540], [50.8, 400, 526], [50.92, 400, 526]]);
   });
 
