@@ -625,9 +625,9 @@ export function buildShots(f) {
       f.glow(0, 0, 7.5, 0.5 - 0.2 * seg(T, 8.8, 9.5));
       f.ember(0, 0, 6.6, 0.7 - 0.3 * seg(T, 8.9, 9.5));
       f.bloom(0, F1.flameY, 0, 7, 0.75 * (1 - 0.6 * seg(T, 8.8, 9.4)));
-      f.mist(0, 0, seg(T, 8.74, 9.6), 6.2, 0.15);
-      if (T > 8.8) {
-        rise(w.b2, seg(T, 8.8, 9.0));
+      f.mist(0, 0, seg(T, 8.7, 9.46), 6.2, 0.15);
+      if (T > 8.72) {
+        rise(w.b2, seg(T, 8.72, 8.88));
         ice(T, 9.05, 9.5);
       } else {
         f.show(w.b1.group);
