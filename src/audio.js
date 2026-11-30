@@ -601,8 +601,8 @@ function buildScore(k) {
   const s3 = 4.0;
   wind(real(4.3, s3) - 0.1, 8.75, 1.0);
   whoosh(real(4.3, s3), 1.3, 1.0, 300, 1500);
-  freeze(real(4.4, s3), 1.0);
-  shimmer(real(4.5, s3), 0.9, 0.8, 8);
+  freeze(real(4.6, s3), 1.0);
+  shimmer(real(4.7, s3), 0.9, 0.8, 8);
   growl(real(4.95, s3), 0.75, 0.9);
   pop(real(5.45, s3));
   chops(real(6.0, s3), real(7.02, s3), 0.175);
@@ -615,8 +615,8 @@ function buildScore(k) {
   pop(8.3, 1.1, 220);
   thud(8.3, 0.6);
   ignite(8.62, 1.1);
-  freeze(8.8, 1.1);
-  whoosh(8.78, 0.6, 0.8, 800, 3000);
+  freeze(8.72, 1.1);
+  whoosh(8.7, 0.6, 0.8, 800, 3000);
   pop(9.2, 0.8, 500);
   pop(9.29, 0.8, 560);
   pop(9.37, 0.9);
@@ -648,13 +648,13 @@ function buildScore(k) {
   steps(real(18.95, s7), real(19.45, s7), 0.07, 1.3);
   chops(real(19.45, s7), real(20.4, s7), 0.085, 0.9);
   coins(real(19.5, s7), real(20.4, s7), 12, 0.9);
-  crumble(real(20.4, s7), 1.0);
+  crumble(real(20.2, s7), 1.0);
   whoosh(real(21.15, s7), 0.35, 0.7, 600, 2600);
   // 8. the haul fuels the furnace
-  stream(real(22.3, 21.5), real(23.5, 21.5), 34);
+  stream(real(22.3, 21.5), real(23.25, 21.5), 34);
   // 9. stone walls, turrets, the big expansion
   const s9 = 23.57;
-  ignite(real(23.8, s9), 1.0);
+  ignite(real(23.62, s9), 1.0);
   freeze(real(23.9, s9), 1.0);
   growl(real(24.5, s9), 0.7, 0.9);
   gunfire(real(24.45, s9), real(26.0, s9), 0.085, 0.95, true);
@@ -714,19 +714,23 @@ function buildScore(k) {
   pop(real(45.8, s13), 0.8, 620);
   // 14. logging party, then the hunt
   const s14 = 46.5;
-  for (const t of [46.9, 47.9, 48.8, 49.4, 50.0, 50.55]) tap(real(t, s14), 0.8);
+  for (const t of [46.72, 47.9, 48.8, 49.4, 50.0, 50.55]) tap(real(t, s14), 0.8);
   steps(real(46.9, s14), real(47.45, s14), 0.06, 1.2);
   chops(real(47.45, s14), real(49.4, s14), 0.13, 0.9);
   coins(real(47.5, s14), real(49.4, s14), 12, 0.9);
   growl(real(49.6, s14), 0.8, 1.1, 72);
+  // the bear goes down at 52.25; the loop still runs its old length so every later random draw keeps its value
+  const down = real(52.25, s14);
   for (let t = real(49.9, s14); t < real(52.35, s14); t += 0.2) {
+    const heavy = rnd() < 0.5;
+    if (t > down - 0.05) continue;
     chop(t, 0.9);
-    if (rnd() < 0.5) thud(t + 0.02, 0.5);
+    if (heavy) thud(t + 0.02, 0.5);
   }
   growl(real(51.0, s14), 0.6, 0.9, 72);
-  growl(real(52.0, s14), 0.5, 0.8, 80);
-  thud(real(52.4, s14), 1.0);
-  whoosh(real(52.4, s14), 0.4, 0.7, 1500, 300);
+  growl(real(51.85, s14), 0.5, 0.8, 80);
+  thud(down, 1.0);
+  whoosh(down, 0.4, 0.7, 1500, 300);
   coins(real(52.6, s14), real(53.45, s14), 9);
   whoosh(real(53.4, s14), 0.35, 0.6, 600, 2600);
   // 15. everything goes into the furnace; upgrade
@@ -740,9 +744,9 @@ function buildScore(k) {
   tap(real(56.8, s15), 1.4);
   k.tone(real(56.82, s15), { type: 'triangle', f: 660, f1: 1320, dur: 0.14, gain: 0.14 });
   thud(real(56.95, s15), 1.0);
-  pop(real(57.22, s15), 1.2, 180);
-  thud(real(57.22, s15), 0.8);
-  shimmer(real(57.5, s15), 0.4, 1.0, 8);
+  pop(real(57.27, s15), 1.2, 180);
+  thud(real(57.27, s15), 0.8);
+  shimmer(real(57.37, s15), 0.4, 1.0, 8);
   // 16. the valley: a town rises
   boom(VALLEY, 1.2);
   fireUp(VALLEY, 1.0);
