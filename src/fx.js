@@ -172,11 +172,14 @@ export function skyTexture() {
 export const frost = { value: 0 };
 /** Share of the surface that ices over evenly; the rest of the frost arrives as snow patches. */
 export const frostBase = { value: 0.38 };
+/** How strongly frosted surfaces also turn to blue ice (camp upgrades); 0 = plain snow dusting. */
+export const frostIce = { value: 0 };
 export function frostMaterial(smooth = false) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: !smooth });
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uFrost = frost;
     shader.uniforms.uFrostBase = frostBase;
+    shader.uniforms.uFrostIce = frostIce;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vFrostPos;\nvarying vec3 vFrostN;')
       .replace(
@@ -189,6 +192,7 @@ export function frostMaterial(smooth = false) {
         `#include <common>
 uniform float uFrost;
 uniform float uFrostBase;
+uniform float uFrostIce;
 varying vec3 vFrostPos;
 varying vec3 vFrostN;
 float fhash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
@@ -206,8 +210,10 @@ float fnoise(vec3 p) {
         '#include <color_fragment>',
         `#include <color_fragment>
 float fn = fnoise(vFrostPos * 1.3) * 0.62 + fnoise(vFrostPos * 3.4) * 0.38;
-float fm = smoothstep(0.43, 0.6, fn + 0.3 * vFrostN.y);
-diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.95, 0.97, 1.0), vec3(0.86, 0.91, 1.0), uFrostBase * 2.6), uFrost * (uFrostBase + (1.0 - uFrostBase) * fm));`,
+float fm = smoothstep(0.43 + 0.1 * uFrostIce, 0.6 + 0.08 * uFrostIce, fn + 0.3 * vFrostN.y * (1.0 - uFrostIce));
+float fb = uFrostBase * (1.0 - 0.75 * uFrostIce);
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.38, 0.84), uFrost * uFrostIce);
+diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.95, 0.97, 1.0), vec3(0.86, 0.91, 1.0), uFrostBase * 2.6), uFrost * (fb + (1.0 - fb) * fm));`,
       );
   };
   return m;

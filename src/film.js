@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { clock, mulberry32, clamp } from './util.js';
 import * as W from './world.js';
-import { softDotTexture, snowTexture, starTexture, frost, frostBase } from './fx.js';
+import { softDotTexture, snowTexture, starTexture, frost, frostBase, frostIce } from './fx.js';
 import { Hud } from './hud.js';
 import { VIEW_W, VIEW_H, DURATION } from './config.js';
 import { buildWorld, buildShots, hudState } from './shots.js';
@@ -66,6 +66,8 @@ const NO_GRADE = { lift: [0, 0, 0], gamma: [1, 1, 1], gain: [1, 1, 1], sat: 1, g
  * Timeline player. Every frame hides all dynamic objects, then the active shot shows and poses
  * what it needs as a function of the timeline position T, so playback is deterministic.
  */
+const TMP_COLOR = new THREE.Color();
+
 export class Film {
   constructor({ canvas, hudRoot }) {
     this.T = 0;
@@ -122,7 +124,7 @@ export class Film {
       this.dynamic.push(m);
       return m;
     };
-    this.waveRing = flat(new THREE.RingGeometry(0.72, 1, 72), new THREE.MeshBasicMaterial({ map: softRingTexture(), color: 0xffc890, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), 0.1);
+    this.waveRing = flat(new THREE.RingGeometry(0.72, 1, 72), new THREE.MeshBasicMaterial({ map: softRingTexture(), color: 0xeef5ff, transparent: true, depthWrite: false }), 0.1);
     this.mistRing = flat(new THREE.RingGeometry(0.62, 1.12, 72), new THREE.MeshBasicMaterial({ map: softRingTexture(), color: 0xffffff, transparent: true, depthWrite: false }), 0.5);
     this.glowDisc = flat(
       new THREE.CircleGeometry(1, 48),
@@ -136,9 +138,34 @@ export class Film {
     );
     this.flashDisc = flat(
       new THREE.CircleGeometry(1, 48),
-      new THREE.MeshBasicMaterial({ map: softDotTexture('rgba(255,240,200,1)', 'rgba(255,190,110,0)', 'rgba(255,214,150,0.7)'), transparent: true, depthWrite: false }),
+      new THREE.MeshBasicMaterial({ map: softDotTexture('rgba(250,252,255,1)', 'rgba(214,230,255,0)', 'rgba(236,244,255,0.7)'), transparent: true, depthWrite: false }),
       0.5,
     );
+    // firelight soaking a camp floor: tints towards ember red instead of washing out like the additive glow
+    this.emberDisc = flat(new THREE.CircleGeometry(1, 48), new THREE.MeshBasicMaterial({ map: softDotTexture('rgba(236,104,48,1)', 'rgba(170,52,40,0)', 'rgba(214,84,46,0.95)'), transparent: true, depthWrite: false }), 0.07);
+    // snow creeping back over a camp floor as its fire dies down; the hole is the ground the fire still keeps clear
+    this.snowDisc = flat(new THREE.CircleGeometry(1, 64), new THREE.MeshLambertMaterial({ color: W.C.ground, map: snowHoleTexture(), transparent: true, depthWrite: false }), 0.09);
+    this.snowDisc.receiveShadow = true;
+    this.snowDisc.renderOrder = 2;
+    this.bloomSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: softDotTexture('rgba(255,190,90,1)', 'rgba(255,110,30,0)', 'rgba(255,140,50,0.45)'), transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
+    this.bloomSprite.visible = false;
+    this.bloomSprite.renderOrder = 19;
+    this.scene.add(this.bloomSprite);
+    this.dynamic.push(this.bloomSprite);
+    // frozen vapour over a camp while it ices up: thinner in the middle so the furnace glow shows through
+    this.veilDisc = flat(new THREE.CircleGeometry(1, 48), new THREE.MeshBasicMaterial({ map: veilTexture(), color: 0xf2f7ff, transparent: true, depthWrite: false }), 0.6);
+    this.veilDisc.renderOrder = 8;
+    // bank of vapour standing on the fence line
+    this.bankMat = new THREE.SpriteMaterial({ map: softDotTexture('rgba(255,255,255,1)', 'rgba(255,255,255,0)', 'rgba(255,255,255,0.75)'), color: 0xf4f8ff, transparent: true, depthWrite: false });
+    this.bank = [];
+    for (let i = 0; i < 44; i++) {
+      const sp = new THREE.Sprite(this.bankMat);
+      sp.visible = false;
+      sp.renderOrder = 9;
+      this.scene.add(sp);
+      this.dynamic.push(sp);
+      this.bank.push(sp);
+    }
     this.auraWall = new THREE.Mesh(
       new THREE.CylinderGeometry(1, 1, 1, 48, 1, true),
       new THREE.MeshBasicMaterial({ map: auraTexture(), color: 0xff3a30, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
@@ -227,6 +254,30 @@ export class Film {
     this.glowDisc.material.opacity = opacity;
   }
 
+  /** Snow closing in on a camp floor, leaving `hole` units clear around (x, z). */
+  snowIn(x, z, hole) {
+    this.snowDisc.visible = true;
+    this.snowDisc.position.set(x, 0.09, z);
+    this.snowDisc.scale.setScalar(hole / 0.16);
+  }
+
+  /** Ember-red wash over a floor of the given radius (a furnace flaring up). */
+  ember(x, z, radius, opacity, tone = 0xffffff) {
+    this.emberDisc.visible = opacity > 0.01;
+    this.emberDisc.material.color.set(tone);
+    this.emberDisc.position.set(x, 0.07, z);
+    this.emberDisc.scale.setScalar(radius);
+    this.emberDisc.material.opacity = opacity;
+  }
+
+  /** Soft orange bloom around a flaring furnace. */
+  bloom(x, y, z, size, opacity) {
+    this.bloomSprite.visible = opacity > 0.01;
+    this.bloomSprite.position.set(x, y, z);
+    this.bloomSprite.scale.setScalar(size);
+    this.bloomSprite.material.opacity = opacity;
+  }
+
   flash(x, z, radius, opacity) {
     this.flashDisc.visible = opacity > 0.01;
     this.flashDisc.position.set(x, 0.5, z);
@@ -260,28 +311,44 @@ export class Film {
     this.waveRing.visible = true;
     this.waveRing.position.set(x, 0.1, z);
     this.waveRing.scale.setScalar(radius * (0.25 + 1.2 * k));
-    this.waveRing.material.opacity = 0.8 * (1 - k);
+    this.waveRing.material.opacity = 0.55 * (1 - k);
   }
 
-  /** White vapour hugging a fence line; k in 0..1. Also throws up puffs and sparkling streaks. */
-  mist(x, z, k, radius) {
+  /**
+   * A camp icing over: vapour banked up on the fence line, a thin veil over the floor, and ice needles
+   * shooting up along the fence. k in 0..1; veil = how much of the inside whites out.
+   */
+  mist(x, z, k, radius, veil = 0.45) {
     if (k <= 0 || k >= 1) return;
+    const env = Math.min(1, k * 7) * (1 - Math.max(0, (k - 0.45) / 0.55) ** 1.4);
     this.mistRing.visible = true;
     this.mistRing.position.set(x, 0.5, z);
-    this.mistRing.scale.setScalar(radius * (0.98 + 0.22 * k));
-    this.mistRing.material.opacity = 0.9 * Math.sin(Math.PI * Math.min(1, k * 1.15));
-    // icy shimmer standing on the fence line while it frosts over
-    this.aura(x, z, radius, 1.4 + radius * 0.14, 0.55 * Math.sin(Math.PI * Math.min(1, k * 1.15)), 0xb4d6ff);
-    const n = Math.round(clamp(radius * 2.2, 8, 40) * clock.dt * 6 * (1 - k * 0.6));
+    this.mistRing.scale.setScalar(radius * (1.0 + 0.2 * k));
+    this.mistRing.material.opacity = 0.95 * env;
+    this.veilDisc.visible = true;
+    this.veilDisc.position.set(x, 0.6, z);
+    this.veilDisc.scale.setScalar(radius * (1.12 + 0.12 * k));
+    this.veilDisc.material.opacity = veil * env;
+    this.bankMat.opacity = 0.95 * env * (1 - 0.5 * Math.max(0, (k - 0.3) / 0.7));
+    const size = clamp(radius * 0.5, 2.2, 4.4);
+    this.bank.forEach((sp, i) => {
+      const a = (i / this.bank.length) * Math.PI * 2 + Math.sin(i * 2.3) * 0.05;
+      const r = radius * ((i % 2 ? 0.9 : 1.02) + 0.04 * Math.sin(i * 1.7) + 0.1 * k);
+      sp.visible = true;
+      sp.position.set(x + Math.sin(a) * r, size * (0.22 + 0.12 * ((i * 3) % 4) / 3) + k * 0.5, z + Math.cos(a) * r);
+      sp.scale.setScalar(size * (0.8 + 0.35 * ((i * 7) % 5) / 4) * (0.75 + 0.5 * k));
+    });
+    this.aura(x, z, radius, 1.4 + radius * 0.14, 0.5 * env, 0xb4d6ff);
+    const n = Math.round(clamp(radius * 4, 16, 60) * clock.dt * 11 * (1 - k * 0.7));
     for (let i = 0; i < n; i++) {
       const a = this.rng() * Math.PI * 2;
-      const r = radius * (0.96 + this.rng() * 0.16);
+      const r = radius * (0.95 + this.rng() * 0.14);
       const px = x + Math.sin(a) * r;
       const pz = z + Math.cos(a) * r;
-      if (this.rng() < 0.55) {
+      if (this.rng() < 0.2) {
         this.spawn({ x: px, y: 0.4, z: pz, vx: Math.sin(a) * 0.8, vy: 0.7 + this.rng(), vz: Math.cos(a) * 0.8, size: radius * 0.09 + 0.5 + this.rng() * 0.6, opacity: 0.7, life: 0.7 + this.rng() * 0.5, grow: 1.4 });
       } else {
-        this.spawn({ x: px, y: 0.8 + this.rng() * 0.6, z: pz, vy: 3.5 + this.rng() * 3, size: 0.07 + radius * 0.006, stretch: 9 + this.rng() * 8, opacity: 0.95, life: 0.3 + this.rng() * 0.3, grow: 0, additive: true });
+        this.spawn({ x: px, y: 0.8 + this.rng() * 1.4, z: pz, vy: 3 + this.rng() * 4 + radius * 0.15, size: 0.17 + radius * 0.018, stretch: 9 + this.rng() * 10, opacity: 1, life: 0.35 + this.rng() * 0.35, grow: 0 });
       }
     }
   }
@@ -390,9 +457,12 @@ export class Film {
     this.night = 0;
     this.sunDir = DAY_SUN;
     this.gust = 0;
+    this.haze = 1;
+    this.hazeTone = null;
     this.starCount = 0;
     frost.value = 0;
     frostBase.value = 0.3;
+    frostIce.value = 0.85;
     this.hud.begin();
     this.grade = shot.grade || NO_GRADE;
     shot.update(local, dt);
@@ -425,6 +495,7 @@ export class Film {
     const night = this.night;
     this.scene.background.copy(DAY.bg).lerp(NIGHT.bg, night);
     this.scene.fog.color.copy(this.scene.background);
+    if (this.hazeTone) this.scene.fog.color.lerp(TMP_COLOR.set(this.hazeTone[0]), this.hazeTone[1]);
     this.hemi.color.copy(DAY.sky).lerp(NIGHT.sky, night);
     this.hemi.groundColor.copy(DAY.ground).lerp(NIGHT.ground, night);
     this.hemi.intensity = DAY.hemi + (NIGHT.hemi - DAY.hemi) * night;
@@ -446,8 +517,8 @@ export class Film {
     sc.near = 1;
     sc.far = dist * 3;
     sc.updateProjectionMatrix();
-    this.scene.fog.near = dist * 1.3;
-    this.scene.fog.far = dist * 3.4;
+    this.scene.fog.near = dist * 1.3 * this.haze;
+    this.scene.fog.far = dist * 3.4 * this.haze;
     this.updateSnow(clock.t, dist);
 
     this.hud.setState(hudState(T));
@@ -548,6 +619,39 @@ export class Film {
       pos.needsUpdate = true;
     }
   }
+}
+
+function snowHoleTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const ctx = c.getContext('2d');
+  const grad = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
+  grad.addColorStop(0, 'rgba(255,255,255,0)');
+  grad.addColorStop(0.1, 'rgba(255,255,255,0)');
+  grad.addColorStop(0.22, 'rgba(255,255,255,1)');
+  grad.addColorStop(0.9, 'rgba(255,255,255,1)');
+  grad.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 256, 256);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+function veilTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const ctx = c.getContext('2d');
+  const grad = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grad.addColorStop(0, 'rgba(255,255,255,0.3)');
+  grad.addColorStop(0.45, 'rgba(255,255,255,0.7)');
+  grad.addColorStop(0.8, 'rgba(255,255,255,1)');
+  grad.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
 }
 
 let ringTex;

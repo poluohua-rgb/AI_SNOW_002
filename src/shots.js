@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mulberry32, clamp, lerp, easeOut, easeOutBack } from './util.js';
 import * as W from './world.js';
-import { Flame, dirtTexture, frost, frostBase } from './fx.js';
+import { Flame, dirtTexture, frost, frostBase, frostIce } from './fx.js';
 import { makeTower, makeHunter, makeBackdrop } from './endcard.js';
 import { Settler, Bear, follow } from './actors.js';
 import { gradeAt } from './grades.js';
@@ -11,6 +11,9 @@ const RX = -27;
 const RZ = -6;
 const LX = 200;
 const VX = 400;
+// hero pines around the lone camp
+const TREE_AT = [[5.9, -7.0], [-7.6, -0.2], [-5, 9.5], [-2.6, 7.6], [-10.2, 8.6]];
+const TREE_S = 0.8;
 const EX = 600;
 const END = 64.47;
 // Scene events were first timed from a frame sheet whose labels ran 0.22 s early; shots replay that much later.
@@ -77,7 +80,7 @@ export function hudState(T) {
     showMeat: (T >= 26.4 && T < CUT) || T >= 52.2,
     temp: K(T, TEMP),
     logo: S(T, LOGO),
-    fade: T < CUT ? Math.pow(seg(T, 27.85, 28.5), 1.3) : 0.55 * (1 - seg(T, CUT, CUT + 0.2)),
+    fade: T < 28.5 ? 0.95 * seg(T, 27.95, 28.43) : 0.95 * (1 - seg(T, 28.5, 28.97)),
     white: T >= END ? 0.85 * (1 - seg(T, END, END + 0.4)) : 0.5 * seg(T, END - 0.12, END),
     thaw: seg(T, END + 1.4, END + 1.75),
     end: T >= END ? { t: T - END, logo: easeOut(seg(T, END + 0.25, END + 0.7)), cta: easeOutBack(seg(T, END + 0.65, END + 0.85)), store: seg(T, END + 0.9, END + 1.1) } : null,
@@ -114,14 +117,16 @@ export function buildWorld(f) {
     floor.receiveShadow = true;
     const fenceMesh = W.makeFence(fence, R, gaps, rng);
     g.add(floor, fenceMesh);
-    for (const [x, z, kind, scale = 1, rot] of cabins) {
+    const built = cabins.map(([x, z, kind, scale = 1, rot]) => {
       const c = W.makeCabin(kind, scale);
       c.position.set(x, 0, z);
       c.rotation.y = rot != null ? rot : Math.atan2(-x, -z);
+      c.userData.scale = scale;
       g.add(c);
-    }
+      return c;
+    });
     dyn(g);
-    return { group: g, fence: fenceMesh, R };
+    return { group: g, fence: fenceMesh, floor, cabins: built, R };
   };
   const heater = (kind, x, z, scale = 1) => {
     const h = W.makeHeater(kind);
@@ -182,15 +187,8 @@ export function buildWorld(f) {
   w.pineA = prop(W.makePine(0, 0.85), 3.4, -3.0);
   w.pileA = prop(W.makeLogPile(10, 1.4, rng), 3.3, -2.9);
   w.pileBear = prop(W.makeLogPile(16, 2.4, rng), -3.4, -7.6);
-  w.pileRed = prop(W.makeLogPile(60, 9, rng), RX, RZ);
-  {
-    // the razed camp keeps its trampled floor
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(5.5, 12), floorMat);
-    disc.rotation.x = -Math.PI / 2;
-    disc.position.y = 0.03;
-    disc.receiveShadow = true;
-    w.pileRed.add(disc);
-  }
+  w.pileRed = prop(W.makeLogPile(22, 7, rng), RX, RZ);
+  w.pileRed.add(W.makeWreck(5.5, rng));
   {
     // thin scatter of small pines on the plain around the two camps
     const around = [];
@@ -212,30 +210,33 @@ export function buildWorld(f) {
   w.c1 = stage(LX, 0, 5, 'wood', [3, 8]);
   w.c2 = stage(LX, 0, 6, 'wood', [8], [[-3.2, 1.9, 'gray', 1, 0.5], [3.3, 1.7, 'gray', 1, -0.5], [0.4, -3.6, 'gray', 1, 0]]);
   w.hB = { campfire: heater('campfire', LX, 0.3), base: heater('base', LX, 0), furnace1: heater('furnace1', LX, 0, 1.45), pad: heater('pad', LX, 0), next: heater('city', LX, 0, 0.8) };
-  w.trees = [[7.8, -7.6], [-7.6, -0.2], [-5, 9.5], [-2.6, 7.6], [-10.2, 8.6]].map(([x, z], i) => prop(W.makePine(i % 3, 0.5), LX + x, z));
-  w.pileB1 = prop(W.makeLogPile(9, 1.6, rng), LX + 7.1, -7.1);
+  w.trees = TREE_AT.map(([x, z], i) => prop(W.makePine(i % 3), LX + x, z, TREE_S));
+  w.pileB1 = prop(W.makeLogPile(9, 1.6, rng), LX + 5.2, -5.6);
   w.pileB2 = prop(W.makeLogPile(22, 2.8, rng, 12), LX - 7.2, 4.6);
   const sparse = [];
   const lone = [];
   for (let i = 0; i < 70; i++) {
     const x = (rng() - 0.5) * 90;
     const z = -14 + rng() * 60;
-    if (Math.hypot(x, z) < 9.5 || (x < 0 && x > -14 && z > 0 && z < 13) || (x > 4 && x < 12 && z < -4 && z > -11)) continue;
+    if (Math.hypot(x, z) < 9.5 || (x < 0 && x > -14 && z > 0 && z < 13) || (Math.abs(x) < 18 && z < -4)) continue;
     lone.push([LX + x, z, 0.62 + rng() * 0.28]);
   }
-  scene.add(W.makeForest(lone, 1));
+  lone.push([LX + 10.8, -15.4, 0.75], [LX + 12.4, -14.8, 0.7], [LX + 14.2, -20, 0.8], [LX + 16, -19.2, 0.72]);
+  w.forestLone = W.makeForest(lone, 1);
+  scene.add(w.forestLone);
   for (let i = 0; i < 420; i++) sparse.push([LX + (rng() - 0.5) * 170, -30 - rng() * 45, 1.3 + rng() * 0.9]);
   for (let i = 0; i < 260; i++) {
     const x = (rng() - 0.5) * 110;
     const z = -16 - rng() * 18;
-    if (Math.abs(x) < 9 && z > -20) continue;
+    if (Math.abs(x) < 17 && z > -24) continue;
     sparse.push([LX + x, z, 0.6 + rng() * 0.35]);
   }
-  scene.add(W.makeForest(sparse));
+  w.forestFar = W.makeForest(sparse);
+  scene.add(w.forestFar);
   {
     // forest wall behind the lone camp, only shown in the low-angle shot
     const near = [];
-    for (let i = 0; i < 420; i++) near.push([LX - 60 + rng() * 124, -21 - rng() * rng() * 40, 1.25 + rng() * 0.55]);
+    for (let i = 0; i < 900; i++) near.push([LX - 36 + rng() * 72, -31 - rng() * rng() * 40, 0.72 + rng() * 0.22]);
     w.forestNear = dyn(W.makeForest(near, 2));
   }
 
@@ -249,6 +250,7 @@ export function buildWorld(f) {
     Math.atan2(-x, -z) + Math.sin(i * 3.1) * 0.6 + (i % 4 === 1 ? Math.PI / 2 : 0),
   ]);
   w.v1 = stage(VX, 0, 14, 'town', [], houses);
+  w.v1.floor.material = new THREE.MeshLambertMaterial({ color: 0xa57473, map: floorMat.map });
   w.hV = heater('city', VX, 0, 0.62);
   const valley = [];
   for (let i = 0; i < 17000; i++) {
@@ -301,8 +303,8 @@ export function buildWorld(f) {
   w.bearS = actor(new Bear(true));
   w.bearB = actor(new Bear());
   w.bearA.baseScale = 1.05;
-  w.bearS.baseScale = 2.25;
-  w.bearB.baseScale = 1.6;
+  w.bearS.baseScale = 1.85;
+  w.bearB.baseScale = 1.4;
   return w;
 }
 
@@ -388,13 +390,13 @@ export function buildShots(f) {
   const ice = (T, a, b) => {
     frost.value = 1 - sm(seg(T, a, b));
   };
-  /** Orange star burst at a furnace when it lights. */
+  /** Orange burst at a furnace when it lights. */
   const ignite = (T, t0, x, y, z, size) => {
-    const k = seg(T, t0, t0 + 0.45);
+    const k = seg(T, t0, t0 + 0.4);
     if (k <= 0 || k >= 1) return;
-    f.star(x, y, z, size * (0.35 + 0.95 * easeOut(k)), 0.85 * (1 - k * k), 0xff9440, T * 2);
-    f.star(x, y, z, size * (0.22 + 0.5 * easeOut(k)), 1 - k, 0xffe2b0, -T * 3);
-    if (f.hit(t0)) f.puff(x, y, z, 14, 4, 0.25, 0xffc060, 0.95, 3, 0.5, 2.5);
+    f.star(x, y, z, size * (0.3 + 0.7 * easeOut(k)), 0.7 * (1 - k * k), 0xff7a30, T * 2);
+    f.star(x, y, z, size * (0.18 + 0.3 * easeOut(k)), 0.8 * (1 - k), 0xffb060, -T * 3);
+    if (f.hit(t0)) f.puff(x, y, z, 14, 4, 0.25, 0xff9a40, 0.95, 3, 0.5, 2.5);
   };
   const muzzleAt = new THREE.Vector3();
   /** Rifle fire: periodic muzzle flashes and a tracer puff. */
@@ -413,6 +415,15 @@ export function buildShots(f) {
     hud.sprite('spark', p.x + ((i * 37) % 40) - 20, p.y + ((i * 53) % 30) - 15, { scale: 0.5 + ((i * 17) % 5) * 0.12, rot: i * 40 });
   };
 
+  /** Lone camp: as the fire runs low the snow closes in on the floor from the fence inwards. */
+  const chill = (T) => {
+    const keys = [[33.5, 5.4], [34.6, 4.4], [36.8, 3.0], [39.1, 2.2], [40.0, 1.7], [41.3, 1.4]];
+    if (T <= keys[0][0]) return;
+    let i = 0;
+    while (i < keys.length - 2 && T >= keys[i + 1][0]) i++;
+    f.snowIn(LX, 0.3, lerp(keys[i][1], keys[i + 1][1], seg(T, keys[i][0], keys[i + 1][0])));
+  };
+
   const shots = [];
   const shot = (t1, update, lag = LAG) =>
     shots.push({
@@ -421,6 +432,14 @@ export function buildShots(f) {
       update: (T, dt) => {
         const g = gradeAt(T);
         if (g) f.grade = g;
+        w.trees.forEach((t, i) => {
+          t.scale.setScalar(TREE_S);
+          t.rotation.z = 0;
+          t.position.set(LX + TREE_AT[i][0], 0, TREE_AT[i][1]);
+        });
+        w.forestLone.visible = true;
+        w.forestFar.visible = true;
+        w.c1.fence.scale.y = 1;
         update(T, dt);
       },
     });
@@ -520,10 +539,10 @@ export function buildShots(f) {
       F1.group.scale.setScalar(1.45);
       fireA(T, 'furnace1', 40);
       ignite(T, 8.62, 0, F1.flameY + 0.4, 0, 5);
-      f.glow(0, 0, 7.5, 0.55 - 0.25 * seg(T, 8.8, 9.5));
-      f.flash(0, 0, 4 + 5 * seg(T, 8.62, 8.95), 0.7 * (1 - seg(T, 8.62, 9.0)));
-      f.wave(0, 0, seg(T, 8.72, 9.4), 6.2);
-      f.mist(0, 0, seg(T, 8.78, 9.45), 6.2);
+      f.glow(0, 0, 7.5, 0.5 - 0.2 * seg(T, 8.8, 9.5));
+      f.ember(0, 0, 6.6, 0.7 - 0.3 * seg(T, 8.9, 9.5));
+      f.bloom(0, F1.flameY, 0, 7, 0.75 * (1 - 0.6 * seg(T, 8.8, 9.4)));
+      f.mist(0, 0, seg(T, 8.74, 9.6), 6.2, 0.15);
       if (T > 8.8) {
         rise(w.b2, seg(T, 8.8, 9.0));
         ice(T, 9.05, 9.5);
@@ -587,19 +606,24 @@ export function buildShots(f) {
     fireA(T, 'furnace2', 60);
     ignite(T, 14.02, 0, w.hA.furnace2.flameY + 0.4, 0, 6);
     f.glow(0, 0, 8.2, 0.32 + 0.22 * (1 - seg(T, 14.0, 14.6)));
-    f.wave(0, 0, seg(T, 14.1, 14.9), 7.2);
-    f.mist(0, 0, seg(T, 14.2, 14.9), 7.2);
+    f.mist(0, 0, seg(T, 14.12, 15.0), 7.2, 0.55);
     if (T > 14.95 && T < 15.5) bubble(0, 0, w.hA.furnace2.top);
     [hero, ...blues.slice(0, 4)].forEach((s, i) => {
       A(s, T, [[14.0, -3.0 - i * 0.5, 0.9 + (i % 2) * 0.7], [15.1, -3.0 - i * 0.5, 0.9 + (i % 2) * 0.7], [15.5, -6.2 + i * 0.4, -1.6 + (i % 2) * 0.5], [16.0, -10.5 - i * 0.9, -1.2 + (i % 2) * 0.6]], dt);
     });
+    w.redLate.fence.visible = true;
+    w.redLate.group.scale.setScalar(1);
     f.show(w.redLate.group, w.hR.group);
   });
 
   // 7. the rival's camp falls
   shot(21.5, (T, dt) => {
-    camK(T, [[16.0, RX + 6, RZ + 2.5, 46, 45], [16.7, RX + 0.4, RZ - 0.5, 44, 45], [20.6, RX + 0.4, RZ - 0.5, 44, 45], [21.5, RX + 9, RZ + 3.5, 44, 45]]);
+    // settles on the rival camp, pushes in as the raid starts, then swings after the carriers; the cut lands mid-swing
+    camK(T, [[16.0, RX + 4.7, RZ + 0.6, 44.5, 45], [16.42, RX + 0.4, RZ - 0.5, 44, 45], [18.78, RX + 0.4, RZ - 0.5, 44, 45], [19.28, RX - 1.1, RZ - 2.0, 41, 45], [20.85, RX - 1.1, RZ - 2.0, 41, 45]]);
+    if (T > 20.85) camLin(T, [[20.85, RX - 1.1, RZ - 2.0, 41, 45, 30], [20.98, RX + 2.7, RZ - 0.3, 39.5, 45.3, 30], [21.18, RX + 4.9, RZ + 0.9, 35.5, 45.8, 30], [21.28, RX + 5.5, RZ + 0.9, 33.5, 46, 30], [21.6, RX + 7, RZ + 0.9, 33, 46, 30]]);
     const razed = T >= 20.4;
+    w.redLate.fence.visible = true;
+    w.redLate.group.scale.setScalar(1);
     if (!razed) {
       f.show(w.redLate.group, w.hR.group);
       f.light(RX + 0.2, 1.2, RZ - 2.0, 14);
@@ -609,27 +633,38 @@ export function buildShots(f) {
         rival.pose = 'arms';
         face(rival, RX - 4.6, RZ - 9.5);
       }
-    } else {
-      f.show(w.pileRed);
-      w.pileRed.visible = T < 21.2;
+    } else if (T < 20.97) {
+      // the palisade lies flattened around the stripped camp, then the whole site closes up
+      const k = Math.max(0.001, 1 - sm(seg(T, 20.8, 20.97)));
+      f.show(w.redLate.group, w.pileRed);
+      w.redLate.fence.visible = false;
+      w.redLate.group.scale.setScalar(k);
+      w.pileRed.scale.setScalar(k);
     }
-    B(bearS, T, [[16.0, RX - 6.0, RZ - 10.6], [16.3, RX - 4.6, RZ - 9.3], [21.5, RX - 4.6, RZ - 9.3]], dt);
-    if (T > 16.3) face(bearS, RX, RZ);
-    bearS.rear = Math.max(sm(seg(T, 16.05, 16.3)) * (1 - sm(seg(T, 16.9, 17.2))), sm(seg(T, 17.35, 17.65)) * (1 - sm(seg(T, 18.7, 19.0))), sm(seg(T, 19.3, 19.6)) * (1 - sm(seg(T, 19.9, 20.1))), sm(seg(T, 20.3, 20.55)));
+    // the bear paces at the fence: up on its hind legs to roar, down on all fours between
+    B(bearS, T, [[16.0, RX - 4.9, RZ - 9.4], [16.38, RX - 4.3, RZ - 9.6], [16.78, RX - 4.3, RZ - 9.5], [17.28, RX - 4.2, RZ - 9.2], [18.28, RX - 3.9, RZ - 8.2], [18.78, RX - 4.1, RZ - 10.6], [19.28, RX - 3.8, RZ - 9.4], [19.58, RX - 4.1, RZ - 10.2], [19.98, RX - 5.2, RZ - 9.0], [20.28, RX - 3.25, RZ - 9.3], [20.58, RX - 4.1, RZ - 6.8], [20.75, RX - 3.1, RZ - 5.8], [21.5, RX - 3.1, RZ - 5.8]], dt);
+    face(bearS, RX, RZ);
+    bearS.rear = Math.max(1 - sm(seg(T, 16.12, 16.3)), sm(seg(T, 16.98, 17.2)) * (1 - sm(seg(T, 18.5, 18.7))), sm(seg(T, 19.78, 19.93)) * (1 - sm(seg(T, 20.13, 20.25))), sm(seg(T, 20.4, 20.53)) * (1 - sm(seg(T, 20.63, 20.76))));
     if (T < 20.4) {
       bearS.flash = (T * 3) % 1 < 0.3 ? 0.5 : 0;
       bearS.roar = bearS.rear;
       sparks(T, RX - 3.6, 1.2, RZ - 6.6, 7);
     }
     const posts = [[4.6, 6.4], [3.4, 6.9], [5.6, 5.6], [2.6, 7.6], [6.3, 6.6]];
-    const inside = [[-2.6, 1.0], [2.2, 1.6], [-0.4, 3.0], [1.0, -2.2], [-2.8, -2.0]];
+    const inside = [[-2.6, 1.0], [-0.4, 3.0], [2.2, 1.6], [1.0, -2.2], [-2.8, -2.0]];
+    // the carriers hold their place on screen while the camera swings after them
+    const leave = [
+      [[0.84, 4.27], [2.11, 4.3], [2.87, 4.15]],
+      [[3.1, 1.65], [4.16, 3.5], [4.62, 3.9]],
+      [[4.14, 4.57], [6.19, 5.06], [6.72, 5.1]],
+    ];
     [hero, ...blues.slice(0, 4)].forEach((s, i) => {
       const [px, pz] = posts[i];
       const [ix, iz] = inside[i];
-      const keys = [[16.0, RX + 10 + i * 0.8, RZ + 4.2 + (i % 2)], [17.0, RX + px, RZ + pz], [18.95, RX + px, RZ + pz], [19.45, RX + ix, RZ + iz], [20.55, RX + ix, RZ + iz]];
-      if (i < 3) keys.push([21.5, RX + 12.5 + i * 1.6, RZ + 4.2 + i * 0.5]);
-      else keys.push([20.6, RX + ix, RZ + iz]);
-      if (i >= 3 && T > 20.6) return;
+      const keys = [[16.0, RX + 9 + i * 0.8, RZ + 4.6 + (i % 2)], [16.5, RX + px, RZ + pz], [18.95, RX + px, RZ + pz], [19.45, RX + ix, RZ + iz], [20.6, RX + ix, RZ + iz]];
+      if (i < 3) keys.push([20.98, RX + leave[i][0][0], RZ + leave[i][0][1]], [21.18, RX + leave[i][1][0], RZ + leave[i][1][1]], [21.28, RX + leave[i][2][0], RZ + leave[i][2][1]], [21.6, RX + leave[i][2][0] + 2, RZ + leave[i][2][1]]);
+      else keys.push([20.9, RX - 1.0 + (i - 3) * 2.05, RZ - 1.4], [21.6, RX - 1.0 + (i - 3) * 2.05, RZ - 1.4]);
+      if (i >= 3 && T > 21.06) return;
       A(s, T, keys, dt);
       if (T > 17 && T < 18.95) face(s, RX, RZ);
       if (T > 19.45 && T < 20.4) {
@@ -637,7 +672,11 @@ export function buildShots(f) {
         face(s, RX + ix * 1.4, RZ + iz * 1.4 - 0.5);
         f.floats(T, 19.45, 20.4, 5, RX + ix, 1.6, RZ + iz, '+100', 'plus', 70);
       }
-      if (T > 20.55) s.carry = true;
+      if (i < 3 && T > 20.55) s.carry = true;
+      if (i >= 3 && T > 20.9) {
+        s.pose = 'arms';
+        s.yaw = 0;
+      }
     });
     if (T > 16.8 && T < 17.65) {
       const p = above(hero, 2.1);
@@ -649,13 +688,19 @@ export function buildShots(f) {
 
   // 8. the haul fuels the furnace
   shot(23.57, (T, dt) => {
-    camK(T, [[21.5, -1.5, -0.3, 33, 46], [22.2, 0, -0.3, 33, 46], [23.57, 0, -0.3, 33, 46]]);
+    // picks the swing up from the other side of the cut and rides it into the home camp
+    camLin(T, [[21.5, -10.6, -7.6, 33, 46, 30], [21.57, -9.3, -7.1, 33, 46, 30], [21.645, -7.5, -6.65, 33, 46, 30], [21.72, -5.8, -6.0, 33, 46, 30], [21.79, -4.0, -5.2, 33, 46, 30], [21.86, -3.0, -3.8, 33, 46, 30], [21.935, -2.1, -2.4, 33, 46, 30], [22.05, -0.9, -1.0, 33, 46, 30], [22.18, 0, -0.3, 33, 46, 30], [23.57, 0, -0.3, 33, 46, 30]]);
     f.show(w.b3.group);
     w.b3.fence.scale.y = 1;
     fireA(T, 'furnace2', 60);
     f.glow(0, 0, 8.2, 0.32);
+    const haul = [
+      [[21.5, -13.2, -4.4], [21.645, -10.25, -3.3], [21.79, -7.46, -2.2], [21.935, -5.0, 0.2], [22.25, -3.2, 0.6], [23.6, -3.2, 0.6]],
+      [[21.5, -11.46, -4.6], [21.645, -8.9, -3.45], [21.79, -5.55, -1.76], [21.935, -3.3, 0.0], [22.25, -2.9, 1.5], [23.6, -2.9, 1.5]],
+      [[21.5, -9.4, -3.45], [21.645, -6.46, -2.8], [21.79, -2.96, -1.27], [21.935, -2.4, 0.6], [22.25, -2.6, 2.4], [23.6, -2.6, 2.4]],
+    ];
     [hero, blues[0], blues[1]].forEach((s, i) => {
-      A(s, T, [[21.5, -8 - i, -1.4 + i * 0.4], [22.25, -3.2 + i * 0.3, 0.6 + i * 0.9], [23.6, -3.2 + i * 0.3, 0.6 + i * 0.9]], dt);
+      A(s, T, haul[i], dt);
       s.carry = T < 22.9;
       if (T > 22.25) face(s, 0, 0);
     });
@@ -687,13 +732,11 @@ export function buildShots(f) {
         ice(T, 27.85, 28.3);
       }
       fireA(T, 'big', 300, T < 27.5 ? 0 : 1);
-      ignite(T, 27.5, 0, 5.6, 0, 12);
-      f.wave(0, 0, seg(T, 27.5, 28.2), 13);
-      f.mist(0, 0, seg(T, 27.5, 28.2), 13);
+      ignite(T, 27.5, 0, 5.6, 0, 6);
+      f.mist(0, 0, seg(T, 27.5, 28.45), 13, 0.6);
     }
     f.glow(0, 0, out ? 15 : 9, 0.32 + (wide ? 0.15 * (1 - seg(T, 23.6, 24.3)) : 0));
-    f.wave(0, 0, seg(T, 23.65, 24.35), 8);
-    f.mist(0, 0, seg(T, 23.75, 24.35), 8);
+    f.mist(0, 0, seg(T, 23.68, 24.5), 8, 0.6);
     if (!wide && !out) {
       const alive = T < 26.0;
       if (alive) {
@@ -723,24 +766,42 @@ export function buildShots(f) {
 
   // 10. another camp: a bear looms over the fence
   shot(32.0, (T, dt) => {
-    for (const t of w.trees) t.scale.setScalar(0.5);
-    if (T < 30.11) {
-      camLin(T, [[28.55, LX - 5.2, -8.2, 30.4, 27, 30], [28.695, LX - 4.1, -7.8, 30, 27, 30], [29.09, LX - 0.5, -6.3, 28.6, 27, 30], [29.73, LX + 4.1, -5.5, 27.9, 27, 30], [30.11, LX + 4.4, -5.5, 27.9, 27, 30]]);
+    const lowShot = T < 30.38;
+    if (T < 30.11) camLin(T, [[28.55, LX - 4.6, -9.9, 40, 18, 20], [28.876, LX - 2.2, -9.9, 40.5, 18, 20], [29.166, LX + 0.46, -9.7, 42, 18, 20], [29.58, LX + 3.85, -8.0, 41.1, 18, 20], [30.11, LX + 3.85, -8.0, 41.1, 18, 20]]);
+    else if (lowShot) {
+      // cranes up from the low angle to the top-down view, holding the camp at the same size
+      const k = sm(seg(T, 30.11, 30.38));
+      const fov = lerp(20, 30, k);
+      f.cam(lerp(LX + 3.85, LX + 1.6, k), lerp(-8.0, -7.2, k), 7.24 / Math.tan((fov * Math.PI) / 360), lerp(18, 50, k), 0, fov);
+    } else camK(T, [[30.38, LX + 1.6, -7.2, 27, 50, 0], [30.85, LX + 1.6, -7.2, 27.5, 50, 0], [31.62, LX + 1.6, -7.2, 27.5, 50, 0], [31.78, LX + 1.18, -5.4, 31.85, 48.8, 0]]);
+    if (lowShot) {
+      // low angle: a misty forest wall closes the background, the open ground in between is bare
+      const k = sm(seg(T, 30.11, 30.38));
       f.show(w.forestNear);
-      w.trees[1].scale.setScalar(1.2);
-      w.trees[0].scale.setScalar(1.1);
-    } else camK(T, [[30.11, LX + 1.6, -7.2, 27, 50, 0], [30.85, LX + 1.6, -7.2, 27.5, 50, 0], [31.62, LX + 1.6, -7.2, 27.5, 50, 0], [31.78, LX + 1.18, -5.4, 31.85, 48.8, 0]]);
+      w.forestLone.visible = false;
+      w.forestFar.visible = k > 0.5;
+      f.haze = lerp(1.15, 1, k);
+      f.hazeTone = [0xaab0c4, 1 - k];
+      w.c1.fence.scale.y = lerp(0.7, 1, k);
+      w.trees[1].scale.setScalar(lerp(0.85, TREE_S, k));
+      w.trees[0].scale.setScalar(lerp(0.8, TREE_S, k));
+      w.trees[0].position.set(LX + lerp(8.8, 7.8, k), 0, lerp(-5.0, -7.6, k));
+    }
     f.show(w.c1.group, ...w.trees);
     fireB('campfire', 13);
     f.glow(LX, 0.3, 3.4, 0.32);
-    B(bearB, T, [[28.2, LX - 6.5, -13.5], [28.695, LX - 4.9, -11.0], [29.09, LX - 2.0, -8.2], [29.73, LX + 3.4, -6.9], [30.3, LX + 1.8, -6.7], [30.7, LX + 1.6, -6.6], [30.98, LX + 2.2, -9.2], [31.78, LX + 5.6, -10.4]], dt);
-    if (T > 29.8 && T < 30.78) {
-      face(bearB, LX + 1.2, -3);
-      bearB.rear = sm(seg(T, 29.85, 30.05)) * (1 - 0.45 * sm(seg(T, 30.11, 30.12))) * (1 - sm(seg(T, 30.55, 30.78)));
-      bearB.roar = bearB.rear;
-    }
-    A(tans[0], T, [[28.2, LX - 2.4, -3.0], [28.695, LX - 1.8, -2.9], [29.09, LX + 0.7, -2.6], [29.73, LX + 2.6, -3.2], [30.3, LX + 1.1, -4.1], [32.0, LX + 1.1, -4.1]], dt);
-    face(tans[0], bearB.pos.x, bearB.pos.z);
+    // charges in from the trees, prowls along the back of the fence, then looms over it behind the settler
+    B(bearB, T, [[28.2, LX - 5.5, -13.5], [28.55, LX - 5.0, -12.0], [28.876, LX - 4.0, -10.0], [29.166, LX - 1.2, -9.5], [29.45, LX + 2.2, -8.4], [29.58, LX + 2.7, -8.0], [29.78, LX + 4.4, -7.4], [30.11, LX + 4.6, -7.2], [30.38, LX + 1.45, -7.7], [30.7, LX + 1.45, -7.7], [30.98, LX + 2.26, -9.0], [31.28, LX + 2.3, -10.8], [31.58, LX + 3.3, -11.3], [31.78, LX + 3.8, -11.7]], dt);
+    A(tans[0], T, [[28.2, LX - 1.6, -3.8], [28.876, LX - 1.0, -3.8], [29.166, LX + 1.6, -3.5], [29.58, LX + 3.4, -2.9], [29.78, LX + 2.95, -2.9], [30.11, LX + 3.0, -2.8], [30.38, LX + 1.1, -4.1], [32.0, LX + 1.1, -4.1]], dt);
+    if (T > 29.45 && T < 30.7) {
+      face(bearB, tans[0].pos.x, tans[0].pos.z);
+      bearB.rear = T < 30.38 ? sm(seg(T, 29.85, 30.0)) * 0.15 * (1 - sm(seg(T, 30.11, 30.38))) : 0;
+      bearB.roar = T < 30.38 ? 1 : 0.6 + 0.4 * Math.sin(T * 9);
+    } else if (T >= 30.7 && T < 31.3) bearB.yaw = lerp(0.1, 1.85, sm(seg(T, 30.7, 31.2)));
+    else if (T > 29.0 && T <= 29.45) bearB.roar = 1;
+    // low angle: he backs away with his eyes on the fire side; from above he has turned to face the bear
+    if (T > 29.45 && T < 30.2) face(tans[0], tans[0].pos.x - 2, tans[0].pos.z + 4);
+    else if (T >= 30.2) face(tans[0], bearB.pos.x, bearB.pos.z);
     if (T > 30.11) {
       A(tans[1], T, [[28, LX - 0.9, 0.5], [29, LX - 0.9, 0.5]], dt);
       face(tans[1], LX, 0.3);
@@ -749,44 +810,48 @@ export function buildShots(f) {
 
   // 11. a lone lumberjack is caught by the bear
   shot(40.0, (T, dt) => {
-    camK(T, [[32.0, LX + 1.18, -5.4, 31.85, 48.8], [32.3, LX + 0.2, -1.2, 42, 46], [34.2, LX + 0.9, -0.6, 42, 46], [34.8, LX + 7.6, -7.4, 42, 46], [39.0, LX + 7.6, -7.4, 42, 46], [39.42, LX - 0.3, -0.9, 47, 46], [39.85, LX - 1.2, -0.3, 44, 46]]);
+    camK(T, [[32.0, LX + 1.18, -5.4, 31.85, 48.8], [32.3, LX, -0.15, 45.5, 46], [33.98, LX, -0.15, 45.5, 46], [34.4, LX + 5.75, -7.4, 42, 46], [35.85, LX + 5.75, -7.4, 42, 46], [36.5, LX + 7.6, -8.9, 42, 46], [39.0, LX + 7.6, -8.9, 42, 46], [39.42, LX - 0.2, -1.35, 50.5, 46], [39.85, LX - 0.2, -1.35, 50.5, 46]]);
     f.show(w.c1.group, ...w.trees);
+    // the pine is felled as soon as the lumberjack reaches it
+    if (T > 34.82) w.trees[0].visible = false;
     fireB('campfire', 13);
     f.glow(LX, 0.3, 3.4, 0.32);
+    chill(T);
     if (T > 32.4) bubble(LX, 0.3, 1.3);
     const alive = T < 37.9;
     if (alive) {
-      A(tans[0], T, [[32.0, LX + 1.1, -4.1], [32.25, LX + 1.1, -4.1], [33.0, LX + 0.9, -0.2], [34.3, LX + 0.9, -0.2], [34.55, LX + 4.7, -1.4], [34.95, LX + 7.0, -7.1], [38, LX + 7.0, -7.1]], dt);
-      if (T > 34.95 && T < 36.0) {
+      A(tans[0], T, [[32.0, LX + 1.1, -4.1], [32.25, LX + 1.1, -4.1], [33.0, LX + 0.9, -0.2], [34.2, LX + 0.9, -0.2], [34.4, LX + 3.9, -1.9], [34.7, LX + 5.8, -6.1], [38, LX + 5.8, -6.1]], dt);
+      if (T > 34.6 && T < 35.65) {
         tans[0].pose = 'chop';
-        face(tans[0], LX + 7.8, -7.6);
-        f.floats(T, 34.95, 36.0, 6, LX + 7.6, 1.8, -7.6);
+        face(tans[0], LX + 5.9, -7.0);
+        f.floats(T, 34.6, 35.65, 6, LX + 5.9, 1.8, -6.8);
         w.trees[0].rotation.z = Math.sin(T * 40) * 0.05;
       }
       if (T >= 36.0) {
-        face(tans[0], LX + 8.9, -8.4);
-        f.bar(LX + 7.0, 2.3, -7.1, 1 - seg(T, 36.0, 37.9), '#7be33a');
-        f.floats(T, 36.05, 37.9, 3, LX + 7.2, 1.2, -6.8, '-100', 'minus', 34);
-        sparks(T, LX + 7.4, 1.0, -7.3, 6);
+        face(tans[0], LX + 8.2, -9.0);
+        f.bar(LX + 5.8, 2.3, -6.1, 1 - seg(T, 36.0, 37.9), '#7be33a');
+        f.floats(T, 36.05, 37.9, 3, LX + 6.0, 1.2, -5.8, '-100', 'minus', 34);
+        sparks(T, LX + 6.2, 1.0, -6.3, 6);
       }
     } else f.show(w.pileB1);
     A(tans[1], T, [[32, LX - 0.9, 0.5], [33, LX - 0.9, 0.5]], dt);
     face(tans[1], LX, 0.3);
-    B(bearB, T, [[32.0, LX + 5.6, -10.4], [34.4, LX + 13.5, -12.5], [35.9, LX + 8.9, -8.4], [38.1, LX + 8.9, -8.4], [39.95, LX + 15, -2.5]], dt);
+    B(bearB, T, [[32.0, LX + 3.8, -11.7], [32.29, LX + 4.6, -13.2], [34.4, LX + 12, -19.5], [34.58, LX + 11.45, -18.4], [35.28, LX + 9.0, -12.0], [35.9, LX + 8.2, -9.0], [38.1, LX + 8.2, -9.0], [39.1, LX + 8.6, -6.6], [39.95, LX + 10, -2.5]], dt);
     if (T >= 35.9 && T < 38.1) {
-      face(bearB, LX + 7.0, -7.1);
+      face(bearB, LX + 5.8, -6.1);
       bearB.rear = 0.25 * Math.abs(Math.sin(T * 7));
-      f.bar(LX + 8.9, 3.6, -8.4, 1 - 0.12 * seg(T, 36, 37.9), '#e2333d');
+      f.bar(LX + 8.2, 3.6, -9.0, 1 - 0.12 * seg(T, 36, 37.9), '#e2333d');
     }
-    hand(T, [[33.8, LX + 0.6, 0.2], [34.2, LX + 0.6, 0.2], [34.75, LX + 7.4, -7.0], [35.25, LX + 7.4, -7.0]]);
+    hand(T, [[33.4, LX + 0.6, 0.2], [33.65, LX + 0.6, 0.2], [34.5, LX + 6.3, -6.6], [34.75, LX + 6.3, -6.6]]);
   });
 
   // 12. the survivor gathers wood and feeds the fire
   shot(44.0, (T, dt) => {
-    camK(T, [[40.0, LX - 1.2, -0.3, 44, 46], [40.45, LX - 1.2, -0.3, 44, 46], [41.0, LX - 7.0, -0.6, 55, 46], [42.2, LX - 7.0, -0.6, 55, 46], [43.0, LX + 0.6, -0.9, 50, 46], [44.0, LX + 0.6, -0.9, 50, 46]]);
-    f.show(w.c1.group, w.pileB1, ...w.trees);
+    camK(T, [[40.0, LX - 0.2, -1.35, 50.5, 46], [40.28, LX - 0.2, -1.35, 50.5, 46], [40.83, LX - 7.0, -0.6, 55, 46], [42.3, LX - 7.0, -0.6, 55, 46], [42.78, LX - 0.2, -1.35, 50.5, 46], [44.0, LX - 0.2, -1.35, 50.5, 46]]);
+    f.show(w.c1.group, ...w.trees.slice(T > 41.05 ? 2 : 1));
     fireB('campfire', 13);
     f.glow(LX, 0.3, 3.4, 0.32);
+    chill(T);
     bubble(LX, 0.3, 1.3);
     A(tans[1], T, [[40.0, LX - 0.9, 0.5], [40.45, LX - 0.9, 0.5], [40.9, LX - 5.5, -0.3], [42.0, LX - 5.5, -0.3], [42.8, LX - 1.1, 0.4], [44, LX - 1.1, 0.4]], dt);
     if (T > 40.9 && T < 42.0) {
@@ -796,7 +861,7 @@ export function buildShots(f) {
       w.trees[1].rotation.z = Math.sin(T * 40) * 0.05;
     }
     if (T > 42.8) face(tans[1], LX, 0.3);
-    if (T > 41.3) B(bearB, T, [[41.3, LX + 7, 8], [42.5, LX - 6.5, 5], [43.5, LX - 8.2, 0.4], [44.0, LX - 8.2, 0.2]], dt);
+    if (T > 41.0) B(bearB, T, [[41.0, LX + 5, 17], [41.38, LX + 1.9, 12.0], [42.18, LX - 7.7, 4.4], [42.78, LX - 9.1, 3.8], [43.38, LX - 7.3, 3.0], [44.0, LX - 7.3, 2.8]], dt);
     hand(T, [[39.95, LX + 0.4, 0.4], [40.15, LX + 0.4, 0.4], [40.5, LX - 5.8, 0], [40.9, LX - 5.8, 0]]);
     hand(T, [[41.7, LX - 5.2, 0.2], [41.9, LX - 5.2, 0.2], [42.35, LX - 0.6, 0.6], [42.7, LX - 0.6, 0.6]]);
     f.arc(T, 42.9, 43.95, above(tans[1], 1.2), f.proj(LX, 0.8, 0.3), 14, 'logGlow', 80);
@@ -804,17 +869,18 @@ export function buildShots(f) {
 
   // 13. furnace and new settlers
   shot(46.5, (T, dt) => {
-    camK(T, [[44.0, LX + 0.6, -0.9, 50, 46], [46.2, LX, 1.0, 56, 46], [46.5, LX, 1.0, 56, 46]]);
-    f.show(...w.trees.slice(2), w.pileB1);
+    camK(T, [[44.0, LX - 0.2, -1.35, 50.5, 46], [46.2, LX, 1.0, 56, 46], [46.5, LX, 1.0, 56, 46]]);
+    f.show(...w.trees.slice(2));
     if (T < 44.22) {
+      chill(T);
       f.show(w.c1.group, w.hB.base.group);
     } else {
       const h = fireB('furnace1', 40);
       ignite(T, 44.22, LX, h.flameY + 0.4, 0, 5.5);
-      f.glow(LX, 0, 7.2, 0.55 - 0.2 * seg(T, 44.6, 45.6));
-      f.flash(LX, 0, 4 + 5 * seg(T, 44.22, 44.7), 0.7 * (1 - seg(T, 44.22, 44.7)));
-      f.wave(LX, 0, seg(T, 44.5, 45.3), 6);
-      f.mist(LX, 0, seg(T, 44.55, 45.3), 6);
+      f.glow(LX, 0, 7.2, 0.5 - 0.2 * seg(T, 44.6, 45.6));
+      f.ember(LX, 0, 6.4, 0.7 - 0.3 * seg(T, 44.9, 45.6));
+      f.bloom(LX, h.flameY, 0, 7, 0.75 * (1 - 0.6 * seg(T, 44.7, 45.4)));
+      f.mist(LX, 0, seg(T, 44.6, 45.5), 6, 0.25);
       if (T < 44.72) f.show(w.c1.group);
       else {
         rise(w.c2, seg(T, 44.72, 45.0));
@@ -881,10 +947,20 @@ export function buildShots(f) {
   // 15. everything goes into the furnace; upgrade
   const around = [[-2.6, 1.2], [2.5, 1.3], [-0.6, 2.8], [1.0, -2.6]];
   shot(58.0, (T, dt) => {
+    if (T >= 57.51) {
+      // the camp becomes the town: the same pull-back carries on into the valley set
+      townRise(T + LAG);
+      return;
+    }
     camK(T, [[54.0, LX - 4.4, -1.3, 72, 46], [55.5, LX - 4.4, -1.3, 72, 46], [56.2, LX, 1.0, 47, 46], [58.0, LX, 1.0, 47, 46]]);
     f.show(w.c2.group, ...w.trees.slice(2));
-    const h = T < 56.95 ? fireB('furnace1', 40) : T < 57.22 ? fireB('pad', 30, 1, true) : fireB('next', 0, 0);
-    f.glow(LX, 0, 7.2, T < 56.95 ? 0.3 : 0.45);
+    const h = T < 56.95 ? fireB('furnace1', 40) : T < 57.22 ? fireB('pad', 30, 1, true) : fireB('next', 90, T < 57.35 ? 0 : 1);
+    f.glow(LX, 0, 7.2, T < 56.95 ? 0.3 : T < 57.35 ? 0.45 : 0.55);
+    if (T >= 57.35) {
+      const k = seg(T, 57.35, 57.5);
+      f.ember(LX, 0, 6.4, 0.55 * k);
+      f.bloom(LX, 3.2, 0, 11, 0.9 * k);
+    }
     tans.slice(1).forEach((s, i) => {
       const [fx, fz] = fightAt[i];
       const [ax, az] = around[i];
@@ -902,26 +978,43 @@ export function buildShots(f) {
       hud.sprite('btnUpgrade', p.x + 34, p.y + 28, { scale: k * (T > 56.8 && T < 56.95 ? 0.88 : 1) });
       hand(T, [[56.5, LX + 2.6, 4.2], [56.75, LX + 0.9, 3.0], [57.15, LX + 0.9, 3.0]]);
     }
-    if (T > 57.5) {
-      f.flash(LX, 0, 3 + 22 * seg(T, 57.5, 58.0), 0.95 * seg(T, 57.5, 57.7));
-      f.star(LX, 3.5, 0, 6 + 30 * seg(T, 57.5, 58.0), 1, 0xffc070, T);
-    }
   });
 
   // 16. the valley: a town rises
   const town = (T, close = false) => {
     f.show(w.v1.group);
+    w.v1.floor.scale.setScalar(1);
+    w.v1.fence.visible = true;
+    for (const c of w.v1.cabins) c.scale.setScalar(c.userData.scale);
     fire('V', w.hV, VX, close ? 40 : 150);
     f.glow(VX, 0, close ? 6.5 : 12.5, close ? 0.1 : 0.14);
   };
+  /** R = reference time. The camera pulls back from the lone camp's furnace while the floor spreads, houses pop up iced, and the wall rises. */
+  function townRise(R) {
+    const z = seg(R, 57.73, 58.05);
+    const zz = 1 - (1 - z) * (1 - z);
+    const dist = 36.4 * Math.pow(112 / 36.4, zz);
+    f.cam(VX, lerp(1.0, -1.2, zz), dist, lerp(46, 47, zz));
+    town(R);
+    // the floor keeps roughly its size on screen during the pull-back, so it spreads as the camera leaves
+    const spread = (lerp(429, 361, zz) * dist) / 3358;
+    w.v1.floor.scale.setScalar(lerp(spread, 14, sm(seg(R, 58.05, 58.3))) / 14);
+    w.v1.cabins.forEach((c, i) => c.scale.setScalar(Math.max(0.001, c.userData.scale * easeOutBack(seg(R, 58.0 + (i % 5) * 0.02, 58.16 + (i % 5) * 0.02)))));
+    const up = seg(R, 58.3, 58.75);
+    w.v1.fence.visible = up > 0;
+    w.v1.fence.scale.y = Math.max(0.001, easeOutBack(up));
+    ice(R, 58.75, 59.2);
+    const flare = 1 - seg(R, 57.85, 58.5);
+    f.glow(VX, 0, lerp(5, 12.5, zz), lerp(0.4, 0.14, 1 - flare));
+    f.ember(VX, 0, 14.3 * w.v1.floor.scale.x, 0.5 * flare, 0xb89a9a);
+    f.bloom(VX, 2.5, 0, lerp(13, 20, zz), flare);
+    f.mist(VX, 0, seg(R, 58.04, 59.2), 14, 0.7);
+    // a film of frost stays on the ground until the cut
+    f.flash(VX, 0, 17, 0.3 * seg(R, 58.7, 59.1));
+  }
   shot(59.53, (T) => {
-    f.cam(VX, -1.2, 112, 47);
-    town(T);
-    w.v1.fence.scale.y = Math.max(0.001, easeOutBack(seg(T, 58.45, 58.95)));
-    ice(T, 58.55, 58.95);
-    f.flash(VX, 0, 26, 0.95 * (1 - seg(T, 58.0, 58.7)));
-    f.wave(VX, 0, seg(T, 58.1, 59.1), 15);
-    f.mist(VX, 0, seg(T, 58.05, 59.1), 14);
+    // this shot's clock is still easing into its lag for the first 0.8 s; R is the reference time
+    townRise(T < 58.58 ? 58 + (T - 58) / 0.725 : T + LAG);
   });
 
   // 17. town close-up
@@ -985,6 +1078,7 @@ export function buildShots(f) {
     const thaw = sm(seg(e, 1.4, 1.75));
     frost.value = 1 - thaw;
     frostBase.value = 0.06;
+    frostIce.value = 0;
     w.tower.snow.scale.y = 1 - 0.999 * thaw;
     w.tower.snow.visible = thaw < 0.98;
     const glow = sm(seg(e, 1.3, 1.75));

@@ -121,8 +121,8 @@ export function bakeShade(geom, { low = 0, high = 1, tint = 0x8fa3c4, floor = 0.
 function frond(length, width, droop, snow) {
   const N = 9;
   const top = new THREE.Color(snow);
-  const tip = new THREE.Color(0x8499b4);
-  const under = new THREE.Color(0x4f6878);
+  const tip = new THREE.Color(NEEDLE_LIT);
+  const under = new THREE.Color(NEEDLE_DARK);
   const pos = [];
   const col = [];
   const idx = [];
@@ -149,8 +149,10 @@ function frond(length, width, droop, snow) {
     const ny = Math.cos(ang);
     ring.forEach(([z, h], k) => {
       pos.push(x + nx * h, y + ny * h, z);
+      // snow lies along the crown of the bough; its edges and tip stay bare needles
       if (k === 5) c.copy(under);
-      else c.copy(top).lerp(tip, Math.max(0, s - 0.55) * 1.6 + (k === 0 || k === 4 ? 0.25 : 0));
+      else if (k === 0 || k === 4) c.copy(tip);
+      else c.copy(top).lerp(tip, THREE.MathUtils.smoothstep(s, k === 2 ? 0.66 : 0.5, k === 2 ? 0.92 : 0.82));
       col.push(c.r, c.g, c.b);
     });
     if (i < N) {
@@ -171,57 +173,79 @@ function frond(length, width, droop, snow) {
 
 const pineGeoms = {};
 const SNOW_TOP = 0xf6f8fd;
-const NEEDLE = [0x6d8794, 0x7b95a0, 0x889fab];
-/** Snow-laden pine. detail 1: layered drooping boughs for trees seen up close; detail 0: stacked cones for forests. */
+const NEEDLE_LIT = 0x55737a;
+const NEEDLE_DARK = 0x34494f;
+const TRUNK = 0x70493a;
+
+/** Cone whose rim is drawn in at every other vertex, so a tier of branches reads as a ring of points. */
+function starCone(r, h, points, inner = 0.62) {
+  const g = new THREE.ConeGeometry(r, h, points * 2, 1, true).toNonIndexed();
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    if (p.getY(i) > -h / 2 + 1e-4) continue;
+    const a = Math.atan2(p.getZ(i), p.getX(i));
+    const k = Math.round((a / (Math.PI * 2)) * points * 2 + points * 4) % 2;
+    if (k) p.setXYZ(i, p.getX(i) * inner, p.getY(i) + h * 0.12, p.getZ(i) * inner);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
+/**
+ * Snow-laden pine: bare trunk, dark needle tiers, snow lying on top of each tier.
+ * detail 1: layered drooping boughs for trees seen up close; 0: small star tiers for forests seen from above;
+ * 2: tall forest-edge trees seen from the side.
+ */
 export function pineGeometry(variant = 0, detail = 1) {
   const key = `${variant}:${detail}`;
   if (pineGeoms[key]) return pineGeoms[key];
   const parts = [];
   if (detail === 0) {
-    // bare dark trunk under three narrow snowy tiers with dark undersides
-    parts.push(part(cyl(0.08, 0.13, 1.5, 5), 0x3d2d2a, [0, 0.75, 0]));
+    parts.push(part(cyl(0.08, 0.13, 1.5, 5), 0x4a332c, [0, 0.75, 0]));
     for (let i = 0; i < 3; i++) {
-      const r = 0.62 - 0.17 * i;
+      const r = 0.7 - 0.19 * i;
       const y = 1.5 + i * 0.62;
-      parts.push(part(cone(r, 1.15, 6), i === 0 ? 0xe9eef7 : SNOW_TOP, [0, y + 0.1, 0], [0, i * 0.5, 0]));
-      parts.push(part(cyl(r * 0.2, r * 1.02, 0.2, 6), 0x3f5262, [0, y - 0.52, 0], [0, i * 0.5, 0]));
+      // needles show in the notches between the snow-laden points and as a rim under them
+      parts.push(part(starCone(r * 0.62, 1.1, 6, 0.9), NEEDLE_DARK, [0, y, 0], [0, i * 0.5, 0]));
+      parts.push(part(starCone(r, 1.02, 6, 0.5), i === 0 ? 0xe9eef7 : SNOW_TOP, [0, y + 0.2, 0], [0, i * 0.5, 0]));
     }
-    pineGeoms[key] = bakeShade(merged(parts), { low: 1.2, high: 3.2, tint: 0xa3b3d2, floor: 0.82, under: 0.7 });
+    pineGeoms[key] = bakeShade(merged(parts), { low: 1.2, high: 3.2, tint: 0xa3b3d2, floor: 0.82, under: 0.6 });
     return pineGeoms[key];
   }
   if (detail === 2) {
-    parts.push(part(cyl(0.1, 0.17, 2.6, 6), 0x6e4e40, [0, 1.3, 0]));
-    for (let i = 0; i < 4; i++) {
-      const r = 1.25 - 0.27 * i;
-      const y = 2.2 + i * 0.78;
-      parts.push(part(cone(r, 1.45, 8), i % 2 ? 0xe9eef7 : SNOW_TOP, [0, y + 0.3, 0], [0, i * 0.6, 0]));
-      parts.push(part(cyl(r * 0.25, r * 1.02, 0.2, 8), 0x6f8798, [0, y - 0.46, 0], [0, i * 0.6, 0]));
-      ringOf(6, (a) => parts.push(part(cone(r * 0.3, r * 0.75, 4), 0x8aa0b2, [Math.cos(a) * r * 0.8, y - 0.45, -Math.sin(a) * r * 0.8], [0, a, -2.2])), i);
+    parts.push(part(cyl(0.12, 0.18, 2.4, 6), 0x8a5b49, [0, 1.2, 0]));
+    for (let i = 0; i < 5; i++) {
+      const r = 1.2 - 0.2 * i;
+      const y = 2.3 + i * 0.62;
+      parts.push(part(starCone(r * 0.7, 1.3, 8, 0.9), i % 2 ? NEEDLE_DARK : 0x3b5258, [0, y, 0], [0, i * 0.6, 0]));
+      parts.push(part(starCone(r, 1.2, 8, 0.5), i % 2 ? 0xe9eef7 : SNOW_TOP, [0, y + 0.22, 0], [0, i * 0.6, 0]));
+      parts.push(part(cyl(r * 0.2, r * 0.66, 0.12, 8), 0x2c3e44, [0, y - 0.5, 0]));
     }
-    pineGeoms[key] = bakeShade(merged(parts), { low: 1.6, high: 5.2, tint: 0x9aabc8, floor: 0.8, under: 0.55 });
+    pineGeoms[key] = bakeShade(merged(parts), { low: 1.4, high: 5.2, tint: 0x9aabc8, floor: 0.82, under: 0.6 });
     return pineGeoms[key];
   }
-  parts.push(part(cyl(0.1, 0.17, 1.7, 7), 0x5e463e, [0, 0.85, 0]));
+  parts.push(part(cyl(0.1, 0.17, 1.7, 7), TRUNK, [0, 0.85, 0]));
   const tiers = [
-    [1.25, 1.42, 10],
-    [2.0, 1.18, 9],
-    [2.75, 0.9, 8],
-    [3.4, 0.6, 6],
+    [1.25, 1.42, 9],
+    [2.0, 1.16, 8],
+    [2.75, 0.88, 7],
+    [3.4, 0.58, 6],
   ];
   tiers.forEach(([y, r, n], i) => {
-    parts.push(part(cone(r * 0.5, 1.15, 8), 0x7389a8, [0, y + 0.4, 0], [0, i, 0]));
+    parts.push(part(cone(r * 0.55, 1.2, 8), NEEDLE_DARK, [0, y + 0.4, 0], [0, i, 0]));
     ringOf(
       n,
       (a, j) => {
         const q = (j * 7 + i * 3 + variant * 5) % 4;
-        const g = frond(r * (1.0 + q * 0.07), r * (0.34 + (q % 2) * 0.05), 0.95 + ((j + i) % 3) * 0.14, j % 3 === 1 ? 0xcbd6e8 : SNOW_TOP);
+        const g = frond(r * (1.0 + q * 0.07), r * (0.3 + (q % 2) * 0.05), 0.95 + ((j + i) % 3) * 0.14, j % 3 === 1 ? 0xdbe3f0 : SNOW_TOP);
         parts.push(part(g, null, [Math.cos(a) * r * 0.1, y + 0.72, -Math.sin(a) * r * 0.1], [0, a, 0]));
       },
       i * 0.5 + variant * 0.9,
     );
   });
-  parts.push(part(cone(0.3, 1.0, 7), SNOW_TOP, [0, 4.5, 0]));
-  pineGeoms[key] = bakeShade(merged(parts).scale(0.8, 1.04, 0.8), { low: 0.5, high: 3.6, tint: 0x8498be, floor: 0.74, under: 0.5 });
+  parts.push(part(cone(0.26, 1.0, 7), SNOW_TOP, [0, 4.5, 0]));
+  parts.push(part(cone(0.34, 0.5, 7), NEEDLE_LIT, [0, 4.0, 0]));
+  pineGeoms[key] = bakeShade(merged(parts).scale(0.8, 1.04, 0.8), { low: 0.5, high: 3.6, tint: 0x8498be, floor: 0.78, under: 0.5 });
   return pineGeoms[key];
 }
 
@@ -319,6 +343,18 @@ export function makeLogPile(n, spread, rng, withMeat = 0) {
     const yaw = rng() * 3;
     parts.push(part(ball(0.26, 8, 6), i % 2 ? C.meat : 0xe8667a, pos, [0, yaw, 0], [1.2, 0.6, 0.9]));
     parts.push(part(ball(0.1, 6, 5), 0xf6e7d8, [pos[0] + 0.05, pos[1] + 0.1, pos[2]], [0, yaw, 0], [1.2, 0.6, 1]));
+  }
+  return mesh(parts, plainFlat);
+}
+
+/** Flattened palisade: frosted planks fanned out around the rim of a razed camp. */
+export function makeWreck(R, rng) {
+  const parts = [];
+  for (let i = 0; i < 96; i++) {
+    const a = (i / 96) * Math.PI * 2 + rng() * 0.05;
+    const r = R * (0.84 + rng() * 0.24);
+    const len = 1.0 + rng() * 0.9;
+    parts.push(part(box(0.22, 0.07, len), i % 3 ? 0xeef2f8 : 0xc6d0e0, [Math.sin(a) * r, 0.1 + rng() * 0.14, Math.cos(a) * r], [(rng() - 0.5) * 0.3, a + (rng() - 0.5) * 0.8, 0]));
   }
   return mesh(parts, plainFlat);
 }
