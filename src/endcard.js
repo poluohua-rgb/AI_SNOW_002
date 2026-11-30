@@ -272,7 +272,7 @@ export function makeHunter() {
 /** Backdrop for the end card: cloud sky, distant peaks. */
 export function makeBackdrop() {
   const group = new THREE.Group();
-  const sky = new THREE.Mesh(new THREE.PlaneGeometry(430, 250), new THREE.MeshBasicMaterial({ map: skyTexture(), color: new THREE.Color(0.98, 0.98, 0.99), fog: false, depthWrite: false }));
+  const sky = new THREE.Mesh(new THREE.PlaneGeometry(430, 250), new THREE.MeshBasicMaterial({ map: skyTexture(), color: new THREE.Color(1.08, 1.08, 1.08), fog: false, depthWrite: false }));
   sky.position.set(0, 62, -230);
   sky.renderOrder = -10;
   group.add(sky);

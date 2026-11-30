@@ -10,7 +10,7 @@ const rgb = (r, g, b) => new THREE.Color().setRGB(r, g, b);
 // Light rigs (linear RGB), solved from reference pixels: lit snow reads (217, 226, 239) and snow in shadow
 // (176, 205, 232), so a broad cyan sky fill carries most of the light and a weak orange sun adds the rest.
 const DAY = { sky: rgb(0.555, 0.77, 1.0), ground: rgb(0.36, 0.44, 0.66), hemi: 2.62, sun: rgb(1.0, 0.58, 0.22), sunI: 1.3, bg: new THREE.Color(0xd9e2ef) };
-const NIGHT = { sky: rgb(0.5, 0.62, 1.0), ground: rgb(0.3, 0.38, 0.7), hemi: 1.5, sun: rgb(0.9, 0.92, 1.0), sunI: 2.0, bg: new THREE.Color(0x5f7dab) };
+const NIGHT = { sky: rgb(0.56, 0.68, 1.0), ground: rgb(0.3, 0.38, 0.7), hemi: 1.72, sun: rgb(0.94, 0.95, 1.0), sunI: 2.7, bg: new THREE.Color(0x5f7dab) };
 const DAY_SUN = [0.58, 0.66, -0.48];
 
 const POST_VERT = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
@@ -48,7 +48,7 @@ void main() {
 }`;
 function auraTexture() {
   const c = document.createElement('canvas');
-  c.width = 4;
+  c.width = 256;
   c.height = 64;
   const g = c.getContext('2d');
   const grad = g.createLinearGradient(0, 0, 0, 64);
@@ -56,8 +56,20 @@ function auraTexture() {
   grad.addColorStop(0.55, 'rgba(255,255,255,0.35)');
   grad.addColorStop(1, 'rgba(255,255,255,1)');
   g.fillStyle = grad;
-  g.fillRect(0, 0, 4, 64);
+  g.fillRect(0, 0, 256, 64);
+  // rising streaks: some columns burn brighter and reach higher than the even glow
+  const rng = mulberry32(73);
+  for (let x = 0; x < 256; x += 1 + ((rng() * 3) | 0)) {
+    const reach = 10 + rng() * 44;
+    const streak = g.createLinearGradient(0, 64 - reach, 0, 64);
+    streak.addColorStop(0, 'rgba(255,255,255,0)');
+    streak.addColorStop(1, `rgba(255,255,255,${0.25 + rng() * 0.55})`);
+    g.fillStyle = streak;
+    g.fillRect(x, 64 - reach, 1, reach);
+  }
   const t = new THREE.CanvasTexture(c);
+  t.wrapS = THREE.RepeatWrapping;
+  t.repeat.x = 2;
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }

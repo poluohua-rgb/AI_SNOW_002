@@ -274,7 +274,7 @@ export function buildWorld(f) {
     Math.atan2(-x, -z) + Math.sin(i * 3.1) * 0.5 + (i % 4 === 1 ? Math.PI / 2 : 0),
   ]);
   w.v1 = stage(VX, 0, TR, 'town', [], houses);
-  w.v1.floor.material = new THREE.MeshLambertMaterial({ color: 0x94594f, map: floorMat.map });
+  w.v1.floor.material = new THREE.MeshLambertMaterial({ color: 0x864a40, map: floorMat.map });
   w.hV = heater('city', VX, 0, 0.94);
   const valley = [];
   for (let i = 0; i < 17000; i++) {
@@ -525,11 +525,11 @@ export function buildShots(f) {
     camK(T, [[0, RX + 0.1, RZ - 7.5, 31.5, 30.5, 0, 26], [2.57, RX + 0.2, RZ - 7.7, 31.5, 30.5, 0, 26]]);
     f.show(T < 1.64 ? w.red.group : w.redShut.group, w.hR.group);
     if (T > 1.6) {
-      const env = Math.sin(Math.PI * Math.min(1, seg(T, 1.6, 2.75)) ** 0.6);
-      f.aura(RX, RZ, 5.6, 3.4, env, 0xff8478);
-      f.ember(RX, RZ, 5.9, 0.55 * env, 0xff8f86);
+      const env = Math.sin(Math.PI * seg(T, 1.6, 2.2) ** 0.7);
+      f.aura(RX, RZ, 5.25, 3.6, Math.min(1, env * 1.3), 0xffa488);
+      f.ember(RX, RZ, 5.9, 0.4 * env, 0xf0a8a0);
     }
-    f.shade = 0.72;
+    f.shade = 0.62;
     f.light(RX + 0.2, 1.2, RZ + 1.0, 8);
     f.glow(RX + 0.2, RZ + 1.0, 1.6, 0.16);
     A(rival, T, [[0, RX + 1.0, RZ - 9.9], [0.44, RX + 1.0, RZ - 5.0], [0.78, RX + 1.0, RZ - 3.3], [1.5, RX + 0.8, RZ - 3.5], [2.0, RX + 0.7, RZ - 3.8], [2.6, RX + 0.7, RZ - 3.8]], dt);
@@ -562,8 +562,7 @@ export function buildShots(f) {
   // 2. he runs for his own camp
   shot(4.0, (T, dt) => {
     f.show(w.redShut.group, w.hR.group, w.b0.group, w.pineA, w.hA.campfire.group);
-    f.shade = 0.72;
-    f.aura(RX, RZ, 5.6, 3.4, Math.sin(Math.PI * Math.min(1, seg(T, 1.9, 2.9)) ** 0.6));
+    f.shade = 0.62;
     f.light(0, 1.2, 0.2, 12);
     f.glow(0, 0.2, 2.4, 0.2);
     A(hero, T, [[2.57, RX + 1.0, RZ - 8.7], [3.05, -18.2, -8.2], [3.68, -2.3, -5.7], [3.8, -2.1, -5.1]], dt);
@@ -838,6 +837,8 @@ export function buildShots(f) {
     } else if (!out) {
       rise(w.b4, seg(T, 23.8, 24.2));
       ice(T, 24.0, 24.4);
+      frostIce.value = 0.72;
+      frostBase.value = 0.42;
       if (T < 27.0) fireA(T, 'furnace3', 45);
       else if (T < 27.14) fireA(T, 'pad', 20, 0.6, true);
       else fireA(T, 'dome', 14, 0.7, true);
@@ -851,6 +852,7 @@ export function buildShots(f) {
         rise(w.b5, seg(T, 27.45, 27.85));
         ice(T, 27.85, 28.3);
         frostIce.value = 0.6;
+        frostBase.value = 0.5;
       }
       fireA(T, 'big', 300, T < 27.5 ? 0 : 1);
       ignite(T, 27.5, 0, 5.6, 0, 6);

@@ -293,7 +293,7 @@ export function cliffFront(x) {
 export function makeCliffs(rng) {
   const parts = [];
   const smooth = [];
-  const tones = [0x66709a, 0x596288, 0x737da6, 0x4f587c, 0x626b93];
+  const tones = [0x6e78a2, 0x626b92, 0x7a84ac, 0x5a6388, 0x6a739b];
   const tone = () => tones[(rng() * tones.length) | 0];
   const rock = (x, y0, z, w, h, d, snow = true) => {
     const g = box(w, h, d);
@@ -683,18 +683,18 @@ export function makeFence(style, R, gaps = [], rng = Math.random) {
 
     if (style === 'stone' || town) {
       if (!open) {
-        parts.push(part(box(0.9 * tk, 0.5 * tk, len), town ? 0x383a56 : 0x434860, [mx, 0.25 * tk, mz], [0, yaw, 0]));
-        parts.push(part(box(0.8 * tk, 0.75 * tk, len), town ? 0x434565 : 0x434960, [mx, 0.82 * tk, mz], [0, yaw, 0]));
-        parts.push(part(box(0.12, 0.62 * tk, len * 0.97), town ? 0x484b6c : 0x3d70e2, [mx + nx * 0.42 * tk, 0.62 * tk, mz + nz * 0.42 * tk], [0, yaw, 0]));
+        parts.push(part(box(0.9 * tk, 0.5 * tk, len), town ? 0x3c3855 : 0x434860, [mx, 0.25 * tk, mz], [0, yaw, 0]));
+        parts.push(part(box(0.8 * tk, 0.75 * tk, len), town ? 0x474364 : 0x434960, [mx, 0.82 * tk, mz], [0, yaw, 0]));
+        parts.push(part(box(0.12, 0.62 * tk, len * 0.97), town ? 0x4c496b : 0x3d70e2, [mx + nx * 0.42 * tk, 0.62 * tk, mz + nz * 0.42 * tk], [0, yaw, 0]));
         parts.push(part(box(0.12, 0.2 * tk, len * 0.97), town ? 0x62668a : C.blueLight, [mx + nx * 0.44 * tk, 1.0 * tk, mz + nz * 0.44 * tk], [0, yaw, 0]));
-        parts.push(part(box(0.95 * tk, 0.14 * tk, len), town ? 0x565a7c : 0x5a617c, [mx, 1.26 * tk, mz], [0, yaw, 0]));
+        parts.push(part(box(0.95 * tk, 0.14 * tk, len), town ? 0x5a587b : 0x5a617c, [mx, 1.26 * tk, mz], [0, yaw, 0]));
         const n = Math.max(2, Math.round(len / 1.1));
         for (let k = 0; k < n; k++) {
           const f = (k + 0.5) / n;
           parts.push(part(box(0.26 * tk, 0.2 * tk, 0.5), town ? 0x8d92ab : 0x7d849c, [x0 + (x1 - x0) * f + nx * 0.3 * tk, 1.42 * tk, z0 + (z1 - z0) * f + nz * 0.3 * tk], [0, yaw, 0]));
         }
       }
-      parts.push(part(box(1.05 * tk, 0.4 * tk, 1.05 * tk), town ? 0x414364 : C.blueDark, [x0, 0.2 * tk, z0], [0, yaw, 0]));
+      parts.push(part(box(1.05 * tk, 0.4 * tk, 1.05 * tk), town ? 0x454163 : C.blueDark, [x0, 0.2 * tk, z0], [0, yaw, 0]));
       parts.push(part(box(0.92 * tk, 1.8 * tk, 0.92 * tk), town ? 0x585b80 : C.blue, [x0, 1.1 * tk, z0], [0, yaw, 0]));
       parts.push(part(box(1.1 * tk, 0.22 * tk, 1.1 * tk), town ? 0x62668a : C.blueLight, [x0, 2.05 * tk, z0], [0, yaw, 0]));
       for (const [cx, cz] of [
